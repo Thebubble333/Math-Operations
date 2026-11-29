@@ -5,18 +5,18 @@
  *   --mi-tile (tile), --mi-shape (blue), --mi-accent (violet).
  * The SVG markup is built once per icon and cached. */
 
-type Pt = [number, number];
+export type Pt = [number, number];
 
 const R = Math.PI / 180, S36 = Math.sin(36 * R), S54 = Math.sin(54 * R), S72 = Math.sin(72 * R);
-const SC = 'var(--mi-shape, #2563eb)', AC = 'var(--mi-accent, #7c3aed)', TILE = 'var(--mi-tile, #f3f4f6)';
-const MARGIN = 8, WASH_IN = 0.18, WASH_EX = 0.25;
-const f = (x: number) => +x.toFixed(3);
-const P = (p: Pt) => `${f(p[0])} ${f(p[1])}`;
-const at = (v: Pt, r: number, a: number): Pt => [v[0] + r * Math.cos(a * R), v[1] + r * Math.sin(a * R)];
-const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
-const add = (a: Pt, b: Pt, k = 1): Pt => [a[0] + b[0] * k, a[1] + b[1] * k];
-const unit = (v: Pt): Pt => { const l = Math.hypot(v[0], v[1]); return [v[0] / l, v[1] / l]; };
-const mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+export const SC = 'var(--mi-shape, #2563eb)', AC = 'var(--mi-accent, #7c3aed)', TILE = 'var(--mi-tile, #f3f4f6)';
+export const MARGIN = 8, WASH_IN = 0.18, WASH_EX = 0.25;
+export const f = (x: number) => +x.toFixed(3);
+export const P = (p: Pt) => `${f(p[0])} ${f(p[1])}`;
+export const at = (v: Pt, r: number, a: number): Pt => [v[0] + r * Math.cos(a * R), v[1] + r * Math.sin(a * R)];
+export const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
+export const add = (a: Pt, b: Pt, k = 1): Pt => [a[0] + b[0] * k, a[1] + b[1] * k];
+export const unit = (v: Pt): Pt => { const l = Math.hypot(v[0], v[1]); return [v[0] / l, v[1] / l]; };
+export const mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 const ang = (v: Pt, p: Pt) => Math.atan2(p[1] - v[1], p[0] - v[0]) / R;
 const tile = (body: string) =>
   `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="16" fill="${TILE}"/>${body}</svg>`;
@@ -71,7 +71,7 @@ function polygonIcon(): string {
 /* ---------- drawing kit for the other icons ----------
  * Layers: 0 marks under everything (arcs, right angles), 1 washes, 2 lines, 3 marks on top (ticks, dots, arrows).
  * Every shape grows a bounding box that includes the corners of its lines, so the icon can be centred exactly. */
-class Ctx {
+export class Ctx {
   L: string[][] = [[], [], [], []];
   b = [1e9, 1e9, -1e9, -1e9];
   constructor(public s: number, public W: number) {}
@@ -127,7 +127,7 @@ class Ctx {
   }
 }
 /** Scale a drawing so its longer side leaves the margin, then centre it. */
-function render(draw: (c: Ctx) => void): string {
+export function render(draw: (c: Ctx) => void): string {
   const W = polyGeom().w;
   const size = (s: number) => { const c = new Ctx(s, W); draw(c); return Math.max(c.b[2] - c.b[0], c.b[3] - c.b[1]); };
   const c = new Ctx(bisect(0.1, 400, m => size(m) < 100 - 2 * MARGIN), W); draw(c);

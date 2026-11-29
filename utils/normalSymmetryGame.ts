@@ -224,7 +224,7 @@ function generateSymmetricParamProblem(): MathProblem {
         leftAreaLabel: p,
         rightZ: 1.2,
         rightLabel: `${cc.high}`,
-        shadeRegion: 'between'
+        shadeRegion: 'mean_to_right'
       } as NormalDiagramConfig
     },
     // Z ~ N(0,1), Pr(-c < Z < c) = m, find Pr(Z > c)
@@ -260,7 +260,7 @@ function generateSymmetricParamProblem(): MathProblem {
         leftLabel: '-c',
         rightZ: 1.2,
         rightLabel: 'c',
-        shadeRegion: 'between'
+        shadeRegion: 'left_of_right'
       } as NormalDiagramConfig
     },
     // X ~ N(mu, sd^2), Pr(low < X < high) = m, find Pr(X < high | X > low) -> wait, that's m / ((1+m)/2) = 2m/(1+m)
