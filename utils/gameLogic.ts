@@ -6,6 +6,7 @@ import { generateSampleProportionsProblem } from './sampleProportionsGame';
 import { generateNormalSymmetryProblem } from './normalSymmetryGame';
 import { generateTrigEquationsProblem } from './trigEquationsGame';
 import { generateBinomialProbabilityProblem } from './binomialProbabilityGame';
+import { viewFor, looksSame } from './methodsGraph';
 
 let recentGraphHistory: GraphType[] = [];
 let lastAnswerIndex = -1;
@@ -64,10 +65,10 @@ const generateGraphProblem = (): MathProblem => {
       question = `y = ${a === 1 ? '' : a === -1 ? '-' : a}x ${formatVertical(intercept)}`;
       break;
     case 'quadratic':
-      question = `y = ${a === 1 ? '' : '-'} (x${formatShift(h)})^2${formatVertical(k)}`;
+      question = `y = ${a === 1 ? '' : '-'} ${h === 0 ? 'x' : `(x${formatShift(h)})`}^2${formatVertical(k)}`;
       break;
     case 'cubic':
-      question = `y = ${a === 1 ? '' : '-'} (x${formatShift(h)})^3${formatVertical(k)}`;
+      question = `y = ${a === 1 ? '' : '-'} ${h === 0 ? 'x' : `(x${formatShift(h)})`}^3${formatVertical(k)}`;
       break;
     case 'hyperbola':
       const denomH = h === 0 ? 'x' : `x${formatShift(h)}`;
@@ -116,12 +117,19 @@ const generateGraphProblem = (): MathProblem => {
       dh = mOptions[Math.floor(Math.random() * mOptions.length)];
     }
     
-    // Ensure uniqueness
-    const isDuplicate = options.some(o => o.a === da && o.h === dh && o.k === dk);
-    if (!isDuplicate && (da !== a || dh !== h || dk !== k)) {
-      options.push({ type, a: da, h: dh, k: dk });
+    // Ensure no two cards show the same graph. Comparing parameters is not
+    // enough: y = (x - 1) + 1 is the line y = x, sin(-x) is -sin x and
+    // cos(-2x) is cos 2x. So compare the drawn graphs in the shared window.
+    const candidate: GraphParams = { type, a: da, h: dh, k: dk };
+    const view = viewFor([...options, candidate]);
+    if (!options.some(o => looksSame(o, candidate, view))) {
+      options.push(candidate);
     }
   }
+
+  // Every card uses the same axes.
+  const sharedView = viewFor(options);
+  options.forEach(o => { o.view = sharedView; });
 
   // Shuffle options
   for (let i = options.length - 1; i > 0; i--) {

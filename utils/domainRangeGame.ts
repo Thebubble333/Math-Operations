@@ -57,7 +57,7 @@ export const generateDomainRangeProblem = (mode: GameMode): MathProblem => {
 
     } else if (type === 'log') {
       let inner = b === 1 ? `x${h < 0 ? '+'+(-h) : (h > 0 ? '-'+h : '')}` : `${h === 0 ? '' : h}-x`;
-      qStr = `\\text{Find the maximal domain of } y = ${a === 1 ? '' : a === -1 ? '-' : a}\\ln_e(${inner})${k > 0 ? '+'+k : k < 0 ? k : ''}`;
+      qStr = `\\text{Find the maximal domain of } y = ${a === 1 ? '' : a === -1 ? '-' : a}\\log_e(${inner})${k > 0 ? '+'+k : k < 0 ? k : ''}`;
       
       if (b === 1) {
         aStr = `(${h}, \\infty)`;
@@ -71,7 +71,9 @@ export const generateDomainRangeProblem = (mode: GameMode): MathProblem => {
     } else if (type === 'hyperbola') {
       qStr = `\\text{Find the maximal domain of } y = \\frac{${a}}{x${h < 0 ? '+'+(-h) : (h > 0 ? '-'+h : '')}}${k > 0 ? '+'+k : k < 0 ? k : ''}`;
       aStr = `\\mathbb{R} \\setminus \\{${h}\\}`;
-      distractors = [`\\mathbb{R} \\setminus \\{${-h}\\}`, `\\mathbb{R} \\setminus \\{0\\}`, `(${h}, \\infty)`];
+      // Common slips: sign of h, always excluding 0, excluding the horizontal
+      // asymptote's value k, only the right-hand branch, or no exclusion at all.
+      distractors = [`\\mathbb{R} \\setminus \\{${-h}\\}`, `\\mathbb{R} \\setminus \\{0\\}`, `\\mathbb{R} \\setminus \\{${k}\\}`, `(${h}, \\infty)`, `\\mathbb{R}`, `(-\\infty, ${h})`];
       graphParams = {
         type: 'hyperbola', a, h, k
       };
@@ -91,9 +93,16 @@ export const generateDomainRangeProblem = (mode: GameMode): MathProblem => {
     let startOpen = false;
     let endOpen = false;
 
+    // Keep both end points within 8 of the x-axis so the whole restricted
+    // graph fits on the grid and the range can be read from it.
+    const yAt = (x: number) => type === 'linear' ? a * (x - h) + k : a * Math.pow(x - h, 2) + k;
+    const fits = () => Math.abs(yAt(startX!)) <= 8 && Math.abs(yAt(endX!)) <= 8;
+
     if (type === 'linear') {
-       startX = randInt(-4, h - 1);
-       endX = randInt(h + 1, 4);
+       do {
+         startX = randInt(-4, h - 1);
+         endX = randInt(h + 1, 4);
+       } while (!fits());
        startOpen = Math.random() < 0.5;
        endOpen = Math.random() < 0.5;
 
@@ -115,7 +124,9 @@ export const generateDomainRangeProblem = (mode: GameMode): MathProblem => {
        qStr = `\\text{Find the range of the restricted function.}`;
 
     } else { // quadratic
-       let tpInside = Math.random() < 0.7;
+       let tpInside: boolean;
+       do {
+       tpInside = Math.random() < 0.7;
        if (tpInside) {
          startX = randInt(-4, h - 1);
          endX = randInt(h + 1, 4);
@@ -128,6 +139,7 @@ export const generateDomainRangeProblem = (mode: GameMode): MathProblem => {
            endX = h - 1;
          }
        }
+       } while (!fits());
        startOpen = Math.random() < 0.5;
        endOpen = Math.random() < 0.5;
 
@@ -177,7 +189,8 @@ export const generateDomainRangeProblem = (mode: GameMode): MathProblem => {
        distractors = [d1, d2, d3];
        if (tpInside && d4 !== aStr && !distractors.includes(d4)) distractors[2] = d4;
 
-       qStr = `\\text{Find the range of } y = ${a === 1 ? '' : a === -1 ? '-' : a}(x${h < 0 ? '+'+(-h) : (h > 0 ? '-'+h : '')})^2${k > 0 ? '+'+k : k < 0 ? k : ''}`;
+       const squared = h === 0 ? 'x^2' : `(x${h < 0 ? '+'+(-h) : '-'+h})^2`;
+       qStr = `\\text{Find the range of } y = ${a === 1 ? '' : a === -1 ? '-' : a}${squared}${k > 0 ? '+'+k : k < 0 ? k : ''}`;
        
        let domainStr = `${startOpen ? '(' : '['}${startX}, ${endX}${endOpen ? ')' : ']'}`;
        qStr += ` \\text{ on domain } ${domainStr}`;
@@ -192,9 +205,9 @@ export const generateDomainRangeProblem = (mode: GameMode): MathProblem => {
     };
   }
 
-  let options = [aStr, ...distractors];
-  let uniqueOptions = Array.from(new Set(options));
-  
+  // The answer plus the first three different wrong answers.
+  let uniqueOptions = [aStr, ...Array.from(new Set(distractors.filter(d => d !== aStr))).slice(0, 3)];
+
   let fallbackIndex = uniqueOptions.length;
   while(uniqueOptions.length < 4) {
       if (!uniqueOptions.includes(`(${fallbackIndex}, ${fallbackIndex+2})`)) {

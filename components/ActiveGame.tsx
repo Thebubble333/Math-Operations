@@ -689,8 +689,8 @@ const ActiveGame: React.FC<ActiveGameProps> = ({
           
           {mode === GameMode.METHODS_GRAPHS && problem?.options ? (
             <div 
-              className="grid gap-6 max-w-[95vw] mx-auto w-full px-4"
-              style={{ gridTemplateColumns: `repeat(${graphConfig.gridColumns}, minmax(0, 1fr))` }}
+              className="grid grid-cols-2 md:[grid-template-columns:repeat(var(--graph-cols),minmax(0,1fr))] gap-3 md:gap-6 max-w-[95vw] mx-auto w-full px-2 md:px-4"
+              style={{ '--graph-cols': graphConfig.gridColumns } as React.CSSProperties}
             >
               {problem.options.map((opt, idx) => {
                 const isSelectedAndCorrect = (showingAnswer || isSuccess) && idx.toString() === problem.answer.toString();
