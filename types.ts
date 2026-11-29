@@ -69,6 +69,8 @@ export interface GraphParams {
     startOpen?: boolean;
     endOpen?: boolean;
   };
+  /** Shared viewing window, so every card in a question uses the same axes. */
+  view?: { x: [number, number]; y: [number, number]; pi?: boolean };
 }
 
 export interface GraphConfig {
