@@ -121,6 +121,12 @@ const NormalDiagramPreview: React.FC<{ diag: NormalDiagramConfig }> = ({ diag })
         {diag.shadeRegion === 'right' && diag.rightZ !== undefined && (
           <path d={buildShadedPath(rightZ, 3.3)} fill="rgba(79, 70, 229, 0.26)" />
         )}
+        {diag.shadeRegion === 'mean_to_right' && diag.rightZ !== undefined && (
+          <path d={buildShadedPath(0, rightZ)} fill="rgba(79, 70, 229, 0.22)" />
+        )}
+        {diag.shadeRegion === 'left_of_right' && diag.rightZ !== undefined && (
+          <path d={buildShadedPath(-3.3, rightZ)} fill="rgba(79, 70, 229, 0.22)" />
+        )}
         {diag.shadeRegion === 'both_tails' &&
           diag.leftZ !== undefined &&
           diag.rightZ !== undefined && (

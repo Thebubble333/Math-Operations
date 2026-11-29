@@ -1,4 +1,5 @@
 import { GameMode, MathProblem } from '../types';
+import { fractionOptions } from './fractionOptions';
 
 function gcd(a: number, b: number): number {
   a = Math.abs(a);
@@ -49,8 +50,13 @@ function generateMarblesWithReplacementProblem(): MathProblem {
   const pNum = cfg.red / g; // red prob num
   const pDen = total / g;   // simplified den
   const qNum = pDen - pNum; // blue prob num
+  const den2 = pDen * pDen, den3 = pDen * pDen * pDen;
+  const noRepDen = total * (total - 1);
 
   const subType = Math.random();
+  let question: string;
+  let correct: [number, number];
+  let slips: [number, number][];
 
   if (subType < 0.35) {
     // Drawing 2 marbles with replacement: BOTH are red (or BOTH are blue)
@@ -58,105 +64,34 @@ function generateMarblesWithReplacementProblem(): MathProblem {
     const targetColor = askRed ? 'red' : 'blue';
     const tNum = askRed ? pNum : qNum;
     const oNum = askRed ? qNum : pNum;
-
-    const correctNum = tNum * tNum;
-    const correctDen = pDen * pDen;
-    const correctStr = formatFrac(correctNum, correctDen);
-
-    // Classic distractors: without replacement, 2*p*q, single draw p, or (1-p)^2
-    const withoutRepNum = (askRed ? cfg.red : cfg.blue) * ((askRed ? cfg.red : cfg.blue) - 1);
-    const withoutRepDen = total * (total - 1);
-
-    const candDistractors = [
-      formatFrac(withoutRepNum, withoutRepDen),
-      formatFrac(2 * tNum * oNum, correctDen),
-      formatFrac(oNum * oNum, correctDen),
-      formatFrac(tNum, pDen),
-      formatFrac(2 * tNum, correctDen)
-    ].filter(d => d !== correctStr);
-
-    const distractors = Array.from(new Set(candDistractors)).slice(0, 3);
-    const options = shuffle([correctStr, ...distractors]);
-
-    return {
-      question: `\\text{There are } ${total} \\text{ marbles in a bag: } ${cfg.blue} \\text{ are blue and } ${cfg.red} \\text{ are red. What is the probability of drawing } 2 \\text{ marbles, with replacement, that are both ${targetColor}?}`,
-      answer: options.indexOf(correctStr).toString(),
-      options,
-      type: 'algebra',
-      mode: GameMode.METHODS_PROBABILITY
-    };
+    const tCount = askRed ? cfg.red : cfg.blue;
+    correct = [tNum * tNum, den2];
+    // Slips: without replacement, 2pq, the other colour twice, one draw only, 2p
+    slips = [[tCount * (tCount - 1), noRepDen], [2 * tNum * oNum, den2], [oNum * oNum, den2], [tNum, pDen], [2 * tNum, den2]];
+    question = `\\text{There are } ${total} \\text{ marbles in a bag: } ${cfg.blue} \\text{ are blue and } ${cfg.red} \\text{ are red. What is the probability of drawing } 2 \\text{ marbles, with replacement, that are both ${targetColor}?}`;
   } else if (subType < 0.65) {
     // Drawing 2 marbles with replacement: EXACTLY ONE red and ONE blue
-    const correctNum = 2 * pNum * qNum;
-    const correctDen = pDen * pDen;
-    const correctStr = formatFrac(correctNum, correctDen);
-
-    const candDistractors = [
-      formatFrac(pNum * qNum, correctDen), // forgot factor of 2!
-      formatFrac(pNum * pNum, correctDen),
-      formatFrac(qNum * qNum, correctDen),
-      formatFrac(2 * cfg.red * cfg.blue, total * (total - 1))
-    ].filter(d => d !== correctStr);
-
-    const distractors = Array.from(new Set(candDistractors)).slice(0, 3);
-    const options = shuffle([correctStr, ...distractors]);
-
-    return {
-      question: `\\text{A bag contains } ${total} \\text{ marbles: } ${cfg.blue} \\text{ are blue and } ${cfg.red} \\text{ are red. If } 2 \\text{ marbles are drawn with replacement, find the probability that exactly } 1 \\text{ is red:}`,
-      answer: options.indexOf(correctStr).toString(),
-      options,
-      type: 'algebra',
-      mode: GameMode.METHODS_PROBABILITY
-    };
+    correct = [2 * pNum * qNum, den2];
+    // Slips: forgot the factor of 2, both red, both blue, without replacement
+    slips = [[pNum * qNum, den2], [pNum * pNum, den2], [qNum * qNum, den2], [2 * cfg.red * cfg.blue, noRepDen]];
+    question = `\\text{A bag contains } ${total} \\text{ marbles: } ${cfg.blue} \\text{ are blue and } ${cfg.red} \\text{ are red. If } 2 \\text{ marbles are drawn with replacement, find the probability that exactly } 1 \\text{ is red:}`;
   } else if (subType < 0.85) {
     // Drawing 3 marbles with replacement: ALL 3 red, or EXACTLY 2 red
     const askExactly2 = Math.random() < 0.65;
-    const correctDen = pDen * pDen * pDen;
-    const correctNum = askExactly2 ? 3 * pNum * pNum * qNum : pNum * pNum * pNum;
-    const correctStr = formatFrac(correctNum, correctDen);
-
-    const candDistractors = [
-      formatFrac(pNum * pNum * qNum, correctDen), // forgot C(3,2)=3
-      formatFrac(3 * pNum * qNum * qNum, correctDen),
-      formatFrac(pNum * pNum * pNum, correctDen),
-      formatFrac(qNum * qNum * qNum, correctDen),
-      formatFrac(3 * pNum * pNum * qNum, correctDen)
-    ].filter(d => d !== correctStr);
-
-    const distractors = Array.from(new Set(candDistractors)).slice(0, 3);
-    const options = shuffle([correctStr, ...distractors]);
-
-    return {
-      question: `\\text{A bag contains } ${total} \\text{ marbles: } ${cfg.blue} \\text{ blue and } ${cfg.red} \\text{ red. Find the probability of drawing } 3 \\text{ marbles with replacement and getting ${askExactly2 ? 'exactly 2 red marbles' : 'all 3 red marbles'}:}`,
-      answer: options.indexOf(correctStr).toString(),
-      options,
-      type: 'algebra',
-      mode: GameMode.METHODS_PROBABILITY
-    };
+    correct = askExactly2 ? [3 * pNum * pNum * qNum, den3] : [pNum * pNum * pNum, den3];
+    // Slips: forgot C(3,2) = 3, exactly 1 red, all red, all blue, exactly 2 red
+    slips = [[pNum * pNum * qNum, den3], [3 * pNum * qNum * qNum, den3], [pNum * pNum * pNum, den3], [qNum * qNum * qNum, den3], [3 * pNum * pNum * qNum, den3]];
+    question = `\\text{A bag contains } ${total} \\text{ marbles: } ${cfg.blue} \\text{ blue and } ${cfg.red} \\text{ red. Find the probability of drawing } 3 \\text{ marbles with replacement and getting ${askExactly2 ? 'exactly 2 red marbles' : 'all 3 red marbles'}:}`;
   } else {
     // Drawing 2 marbles with replacement: AT LEAST 1 red
-    const correctDen = pDen * pDen;
-    const correctNum = correctDen - qNum * qNum;
-    const correctStr = formatFrac(correctNum, correctDen);
-
-    const candDistractors = [
-      formatFrac(2 * pNum * qNum, correctDen),
-      formatFrac(pNum * pNum, correctDen),
-      formatFrac(qNum * qNum, correctDen),
-      formatFrac(correctDen - pNum * pNum, correctDen)
-    ].filter(d => d !== correctStr);
-
-    const distractors = Array.from(new Set(candDistractors)).slice(0, 3);
-    const options = shuffle([correctStr, ...distractors]);
-
-    return {
-      question: `\\text{A bag contains } ${total} \\text{ marbles: } ${cfg.blue} \\text{ blue and } ${cfg.red} \\text{ red. Two marbles are drawn with replacement. Find the probability that at least } 1 \\text{ is red:}`,
-      answer: options.indexOf(correctStr).toString(),
-      options,
-      type: 'algebra',
-      mode: GameMode.METHODS_PROBABILITY
-    };
+    correct = [den2 - qNum * qNum, den2];
+    // Slips: exactly one, both red, none red, 1 - Pr(both red)
+    slips = [[2 * pNum * qNum, den2], [pNum * pNum, den2], [qNum * qNum, den2], [den2 - pNum * pNum, den2]];
+    question = `\\text{A bag contains } ${total} \\text{ marbles: } ${cfg.blue} \\text{ blue and } ${cfg.red} \\text{ red. Two marbles are drawn with replacement. Find the probability that at least } 1 \\text{ is red:}`;
   }
+
+  const { options, answer } = fractionOptions(correct, slips);
+  return { question, answer, options, type: 'algebra', mode: GameMode.METHODS_PROBABILITY };
 }
 
 // 2. Explicit Binomial Distribution Exact Probabilities Pr(X = k) or Pr(X >= 1)
@@ -186,27 +121,26 @@ function generateBinomialExactValueProblem(): MathProblem {
   const c = cases[Math.floor(Math.random() * cases.length)];
   const qNum = c.pDen - c.pNum;
   const comb = nCr(c.n, c.k);
-
-  const num = comb * Math.pow(c.pNum, c.k) * Math.pow(qNum, c.n - c.k);
+  const pk = (k: number) => Math.pow(c.pNum, k) * Math.pow(qNum, c.n - k);
   const den = Math.pow(c.pDen, c.n);
-  const correctStr = formatFrac(num, den);
 
-  // Distractors: forgetting nCr, swapping k and n-k, wrong power
-  const noCombStr = formatFrac(Math.pow(c.pNum, c.k) * Math.pow(qNum, c.n - c.k), den);
-  const swappedStr = formatFrac(comb * Math.pow(qNum, c.k) * Math.pow(c.pNum, c.n - c.k), den);
+  // Slips: forgetting nCr, swapping p and 1 - p, the next value of k, Pr(X >= k)
   const altK = c.k > 1 ? c.k - 1 : c.k + 1;
-  const altStr = formatFrac(nCr(c.n, altK) * Math.pow(c.pNum, altK) * Math.pow(qNum, c.n - altK), den);
-  const extraStr = formatFrac(Math.max(1, num - comb), den);
-
-  const candDistractors = [noCombStr, swappedStr, altStr, extraStr].filter(d => d !== correctStr);
-  const distractors = Array.from(new Set(candDistractors)).slice(0, 3);
-  const options = shuffle([correctStr, ...distractors]);
+  let atLeast = 0;
+  for (let k = c.k; k <= c.n; k++) atLeast += nCr(c.n, k) * pk(k);
+  const slips: [number, number][] = [
+    [pk(c.k), den],
+    [comb * Math.pow(qNum, c.k) * Math.pow(c.pNum, c.n - c.k), den],
+    [nCr(c.n, altK) * pk(altK), den],
+    [atLeast, den]
+  ];
+  const { options, answer } = fractionOptions([comb * pk(c.k), den], slips);
 
   const pLatex = formatFrac(c.pNum, c.pDen);
 
   return {
     question: `\\text{Let } X \\sim \\text{Bi}\\left(${c.n}, ${pLatex}\\right)\\text{. Find the exact value of } \\Pr(X = ${c.k})\\text{:}`,
-    answer: options.indexOf(correctStr).toString(),
+    answer,
     options,
     type: 'algebra',
     mode: GameMode.METHODS_PROBABILITY

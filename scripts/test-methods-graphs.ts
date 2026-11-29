@@ -5,48 +5,14 @@
 import { generateProblem } from '../utils/gameLogic';
 import { GameMode, GraphParams, MathProblem } from '../types';
 import { graphValue, viewFor, looksSame, graphPieces, verticalAsymptotes, GraphView } from '../utils/methodsGraph';
+import { latexToFn } from './latexToFn';
 
 let checks = 0, failures = 0;
 const fail = (msg: string) => { failures++; if (failures <= 25) console.log('FAIL', msg); };
 const ok = (cond: boolean, msg: string) => { checks++; if (!cond) fail(msg); };
 const N = Number(process.env.N || 3000);
 
-/** Turn the LaTeX after "y =" into a JavaScript function of x. */
-function readEquation(latex: string): (x: number) => number {
-  let s = latex.replace(/^.*?y\s*=\s*/, '');
-  const group = (src: string, i: number) => { // contents of {...} starting at src[i] === '{'
-    let depth = 0;
-    for (let j = i; j < src.length; j++) {
-      if (src[j] === '{') depth++;
-      else if (src[j] === '}' && --depth === 0) return { inner: src.slice(i + 1, j), end: j + 1 };
-    }
-    throw new Error('unbalanced ' + src);
-  };
-  const expand = (src: string): string => {
-    let out = '';
-    for (let i = 0; i < src.length;) {
-      if (src.startsWith('\\frac', i)) {
-        const a = group(src, i + 5), b = group(src, a.end);
-        out += `((${expand(a.inner)})/(${expand(b.inner)}))`; i = b.end;
-      } else if (src.startsWith('\\sqrt', i)) {
-        const a = group(src, i + 5); out += `Math.sqrt(${expand(a.inner)})`; i = a.end;
-      } else if (src.startsWith('e^{', i)) {
-        const a = group(src, i + 2); out += `Math.exp(${expand(a.inner)})`; i = a.end;
-      } else if (src.startsWith('\\log_e', i)) { out += 'Math.log'; i += 6; }
-      else if (/^\\(sin|cos|tan)/.test(src.slice(i))) { out += 'Math.' + src.slice(i + 1, i + 4); i += 4; }
-      else if (src[i] === '^') {
-        if (src[i + 1] === '{') { const a = group(src, i + 1); out += `**(${expand(a.inner)})`; i = a.end; }
-        else { out += '**' + src[i + 1]; i += 2; }
-      } else { out += src[i]; i++; }
-    }
-    return out;
-  };
-  s = expand(s).replace(/\s+/g, '');
-  s = s.replace(/(\d)(x|M|\()/g, '$1*$2').replace(/\)(\(|x|M)/g, ')*$1');
-  s = s.replace(/(^|[=(*/+])-(?=[xM(])/g, '$1-1*');
-  // eslint-disable-next-line no-new-func
-  return new Function('x', `return ${s};`) as (x: number) => number;
-}
+const readEquation = latexToFn;
 
 const sameFunction = (f: (x: number) => number, p: GraphParams, view: GraphView) => {
   let compared = 0;

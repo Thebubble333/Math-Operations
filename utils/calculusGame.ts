@@ -128,19 +128,22 @@ export const generateCalculusProblem = (mode: GameMode): MathProblem => {
       aStr = f;
       // ensure we don't accidentally match distractors by adding slight deterministic offsets if needed, 
       // but with m>=2 and n>=2, these are largely distinct
+      // Slips: forgot the inner derivative m, forgot the power n (when m = n
+      // these two match, so use "kept the power n" instead), raised the power.
       addDistractors(
         fmtSimpleProd(a * n, `(${inside})^{${n - 1}}`),
-        fmtSimpleProd(a * m, `(${inside})^{${n - 1}}`),
+        m === n ? fmtSimpleProd(a * m * n, `(${inside})^{${n}}`) : fmtSimpleProd(a * m, `(${inside})^{${n - 1}}`),
         fmtSimpleProd(a * m * n, `(${inside})^{${n + 1}}`)
       );
     } else {
       qStr = `\\int ${f} \\, dx`;
       aStr = F + ' + c';
-      let wrongCoeff1 = a * n;
+      // Slips: multiplied by m instead of dividing, multiplied by n instead of
+      // dividing (when m = n these match, so use "did not divide at all").
       addDistractors(
-        F, 
-        fmtSimpleProd(a * m, `(${inside})^{${n}}`) + ' + c', 
-        fmtSimpleProd(wrongCoeff1 === a ? 2 * a : wrongCoeff1, `(${inside})^{${n}}`) + ' + c'
+        F,
+        fmtSimpleProd(a * m, `(${inside})^{${n}}`) + ' + c',
+        fmtSimpleProd(m === n ? a * m * n : a * n, `(${inside})^{${n}}`) + ' + c'
       );
     }
   } else if (type === 'sqrt') {
@@ -167,7 +170,7 @@ export const generateCalculusProblem = (mode: GameMode): MathProblem => {
       );
     }
   } else if (type === 'inverse') {
-    let F = fmtSimpleProd(a, '\\ln_e(x)');
+    let F = fmtSimpleProd(a, '\\log_e(x)');
     let f = fmtFracWithDenomVar(a, 1, 'x');
 
     if (!isAnti) {
@@ -176,11 +179,11 @@ export const generateCalculusProblem = (mode: GameMode): MathProblem => {
       addDistractors(
         fmtFracWithDenomVar(a, 1, 'x^2'),
         fmtFracWithDenomVar(-a, 1, 'x^2'),
-        fmtSimpleProd(a * 2, '\\ln_e(x)')
+        fmtSimpleProd(a * 2, '\\log_e(x)')
       );
     } else {
       f = fmtFracWithDenomVar(a, 1, 'x');
-      F = fmtSimpleProd(a, '\\ln_e(x)');
+      F = fmtSimpleProd(a, '\\log_e(x)');
       qStr = `\\int ${f} \\, dx`;
       aStr = F + ' + c';
       addDistractors(

@@ -572,6 +572,18 @@ const SampleProportionsGame: React.FC<SampleProportionsGameProps> = ({
               className="fill-indigo-500/30 dark:fill-indigo-400/35"
             />
           )}
+          {diag.shadeRegion === 'mean_to_right' && diag.rightZ !== undefined && (
+            <path
+              d={buildShadedPath(0, rightZ)}
+              className="fill-indigo-500/25 dark:fill-indigo-400/30"
+            />
+          )}
+          {diag.shadeRegion === 'left_of_right' && diag.rightZ !== undefined && (
+            <path
+              d={buildShadedPath(-3.3, rightZ)}
+              className="fill-indigo-500/25 dark:fill-indigo-400/30"
+            />
+          )}
           {diag.shadeRegion === 'both_tails' && diag.leftZ !== undefined && diag.rightZ !== undefined && (
             <>
               <path

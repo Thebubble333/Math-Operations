@@ -1,4 +1,5 @@
 import { GameMode, MathProblem, StepItem, MarginDetails } from '../types';
+import { fractionOptions } from './fractionOptions';
 
 export interface MarginCase {
   z: number;
@@ -374,23 +375,19 @@ function generateSampleProportionProblem(): MathProblem {
   ];
 
   const p = problems[Math.floor(Math.random() * problems.length)];
-  const correctFrac = formatFrac(p.pNum, p.pDen);
-  const correctOpt = `\\hat{p} = ${correctFrac}`;
 
-  const wrongFracs = [
-    formatFrac(p.pDen - p.pNum, p.pDen),
-    formatFrac(1, p.pDen),
-    formatFrac(p.pNum, p.pDen * 2),
-    formatFrac(Math.min(p.pNum + 1, p.pDen - 1), p.pDen)
-  ].filter(f => f !== correctFrac);
-
-  const distractors = Array.from(new Set(wrongFracs)).slice(0, 3).map(f => `\\hat{p} = ${f}`);
-  const opts = shuffle([correctOpt, ...distractors]);
+  // Slips: the other group, one item, half of it, the next fraction up.
+  const { options, answer } = fractionOptions([p.pNum, p.pDen], [
+    [p.pDen - p.pNum, p.pDen],
+    [1, p.pDen],
+    [p.pNum, p.pDen * 2],
+    [p.pNum + 1, p.pDen]
+  ], '\\hat{p} = ');
 
   return {
     question: `\\text{${p.text} Find the sample proportion } \\hat{p}\\text{: }`,
-    answer: opts.indexOf(correctOpt).toString(),
-    options: opts,
+    answer,
+    options,
     type: 'algebra',
     mode: GameMode.METHODS_SAMPLE_PROPORTIONS
   };
@@ -419,40 +416,37 @@ function generateConfidenceIntervalProblem(): MathProblem {
 
   if (roll < 0.38) {
     // Find Margin of error M as a fraction!
-    const correctFrac = formatFrac(c.mNum, c.mDen);
-    const correctOpt = `M = ${correctFrac}`;
-    const wrong = [
-      formatFrac(c.wNum, c.wDen), // width (2M)
-      formatFrac(c.mNum, c.mDen * 2), // M / 2
-      formatFrac(c.pNum, c.pDen), // p_hat
-      formatFrac(1, c.mDen)
-    ].filter(f => f !== correctFrac);
-
-    const opts = shuffle([correctOpt, ...Array.from(new Set(wrong)).slice(0, 3).map(f => `M = ${f}`)]);
+    // Slips: the width (2M), half of M, the centre, the lower end point.
+    const lower: [number, number] = [Math.round(Number(c.aStr) * 100), 100];
+    const { options, answer } = fractionOptions([c.mNum, c.mDen], [
+      [c.wNum, c.wDen],
+      [c.mNum, c.mDen * 2],
+      [c.pNum, c.pDen],
+      lower,
+      [1, c.mDen]
+    ], 'M = ');
     return {
       question: `\\text{Given confidence interval } (${c.aStr}, ${c.bStr})\\text{, find margin of error } M\\text{: }`,
-      answer: opts.indexOf(correctOpt).toString(),
-      options: opts,
+      answer,
+      options,
       type: 'algebra',
       mode: GameMode.METHODS_SAMPLE_PROPORTIONS
     };
   } else if (roll < 0.72) {
     // Find sample mean / sample proportion p_hat (center of interval)
-    const correctFrac = formatFrac(c.pNum, c.pDen);
-    const pDec = (c.pNum / c.pDen).toFixed(2).replace(/0$/, '').replace(/\.0$/, '');
-    const correctOpt = `\\hat{p} = ${correctFrac}`;
-    const wrong = [
-      formatFrac(c.mNum, c.mDen),
-      formatFrac(c.pDen - c.pNum, c.pDen),
-      formatFrac(c.pNum, c.pDen * 2),
-      formatFrac(1, c.pDen)
-    ].filter(f => f !== correctFrac);
-
-    const opts = shuffle([correctOpt, ...Array.from(new Set(wrong)).slice(0, 3).map(f => `\\hat{p} = ${f}`)]);
+    // Slips: the margin, the width, an end point, 1 - p-hat.
+    const toFrac = (s: string): [number, number] => [Math.round(Number(s) * 100), 100];
+    const { options, answer } = fractionOptions([c.pNum, c.pDen], [
+      [c.mNum, c.mDen],
+      [c.wNum, c.wDen],
+      toFrac(c.bStr),
+      toFrac(c.aStr),
+      [c.pDen - c.pNum, c.pDen]
+    ], '\\hat{p} = ');
     return {
       question: `\\text{Given confidence interval } (${c.aStr}, ${c.bStr})\\text{, find the sample proportion } \\hat{p}\\text{: }`,
-      answer: opts.indexOf(correctOpt).toString(),
-      options: opts,
+      answer,
+      options,
       type: 'algebra',
       mode: GameMode.METHODS_SAMPLE_PROPORTIONS
     };
@@ -480,7 +474,7 @@ function generateConfidenceIntervalProblem(): MathProblem {
         distractors: ['2', '8', '16']
       },
       {
-        q: '\\text{To reduce CI width by a factor of } \\frac{1}{3}\\text{, } n \\text{ must be multiplied by:}',
+        q: '\\text{To make a CI one third as wide, } n \\text{ must be multiplied by:}',
         ans: '9',
         distractors: ['3', '6', '27']
       }

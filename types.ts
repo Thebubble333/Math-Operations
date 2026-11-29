@@ -126,7 +126,7 @@ export interface NormalDiagramConfig {
   rightZ?: number;
   rightLabel?: string;
   rightAreaLabel?: string;
-  shadeRegion?: 'between' | 'left' | 'right' | 'both_tails' | 'none';
+  shadeRegion?: 'between' | 'left' | 'right' | 'both_tails' | 'mean_to_right' | 'left_of_right' | 'none';
 }
 
 export interface MathProblem {
