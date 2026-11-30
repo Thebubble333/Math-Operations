@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { GameType } from '../types';
-import { TPQuestion, TypingState, Part, PressResult, createTyping, press, choose, choiceMatches, keypadKeys, showPath, showAnswer, spellings } from '../utils/typedParts';
+import { TPQuestion, TypingState, Part, PressResult, createTyping, press, choose, choiceMatches, keypadKeys, showPath, showAnswer, spellings, SIMPLIFY_ASK } from '../utils/typedParts';
 import { SEAL9_TOPICS, Level } from './seal9Topics';
 
 /* ----------------------------------------------------------------------------
@@ -74,10 +74,11 @@ const PartLine: React.FC<{ p: Part; i: number; t: TypingState; bad: boolean; hl:
   let shown = '';
   if (done) shown = isPath ? showPath(p.answer) : p.answer;
   else if (active) shown = p.kind === 'path' ? showPath(p.start + t.buf) : p.kind === 'route' ? showPath(t.buf) : t.buf;
-  const width = `${Math.max(2.2, (isPath ? p.answer.length * 1.6 : p.kind === 'number' ? Math.max(...spellings(p).map(v => v.length)) : p.answer.length) * 0.95 + 1)}rem`;
+  const width = `${Math.max(2.2, (isPath ? p.answer.length * 1.6 : p.kind === 'number' ? Math.max(...[...spellings(p), ...(p.unsimplified || [])].map(v => v.length)) : p.answer.length) * 0.95 + 1)}rem`;
   return (
     <div className="flex items-end justify-center flex-wrap gap-x-2 gap-y-1">
       <span className="text-2xl text-slate-700 dark:text-slate-200 pb-1"><Mathy text={p.label} /></span>
+      {active && t.held && <span className="text-3xl font-bold tabular-nums leading-none pb-1.5 text-emerald-600 dark:text-emerald-400">{t.held} <span className="font-normal text-slate-500">=</span></span>}
       <span style={{ minWidth: width }}
         className={`inline-flex items-end justify-center h-11 px-1 border-b-[3px] text-3xl leading-none pb-1 transition-colors ${letters ? 'font-serif italic' : 'font-bold tabular-nums'}
           ${done ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300' : bad && active ? 'border-rose-500 text-rose-600' : active ? 'border-indigo-500 text-slate-900 dark:text-white' : 'border-slate-300 dark:border-slate-600'}`}>
@@ -96,7 +97,19 @@ const TypedPartsGame: React.FC<{ topicKey: string; level: Level; gameType: GameT
   const lv = topic.levels[level];
   const target = lv.roundLength;
 
-  const [q, setQ] = useState<TPQuestion>(() => topic.generate(level));
+  // a planned round (Similarity Tests): every answer comes up, never 3 in a row
+  const deck = useRef<{ kinds: string[]; answers: string[] }>({ kinds: [], answers: [] });
+  const drawQuestion = useCallback((fresh = false): TPQuestion => {
+    if (!topic.deck) return topic.generate(level);
+    if (fresh) deck.current = { kinds: [], answers: [] };
+    const d = deck.current;
+    if (!d.kinds.length) {
+      const next = topic.deck(level, target, d.answers.slice(-2));
+      deck.current = { kinds: next.kinds, answers: [...d.answers.slice(-2), ...next.answers] };
+    }
+    return topic.generate(level, undefined, deck.current.kinds.shift());
+  }, [topic, level, target]);
+  const [q, setQ] = useState<TPQuestion>(() => drawQuestion());
   const [typing, setTyping] = useState<TypingState>(createTyping);
   const [session, setSession] = useState<Session>(newSession);
   const [slips, setSlips] = useState<Record<string, number>>({});
@@ -127,9 +140,9 @@ const TypedPartsGame: React.FC<{ topicKey: string; level: Level; gameType: GameT
   const pace = session.correct > 0 && elapsed > 0 ? Math.round(session.correct / (elapsed / 60)) : 0;
   const paceLabel = topic.countSteps ? 'Steps/min' : 'QPM';
 
-  const nextQuestion = useCallback(() => {
-    setQ(topic.generate(level)); setTyping(createTyping()); advancing.current = false;
-  }, [topic, level]);
+  const nextQuestion = useCallback((fresh = false) => {
+    setQ(drawQuestion(fresh)); setTyping(createTyping()); advancing.current = false;
+  }, [drawQuestion]);
 
   const apply = useCallback((r: PressResult) => {
     if (r.event === 'none') return;
@@ -141,6 +154,7 @@ const TypedPartsGame: React.FC<{ topicKey: string; level: Level; gameType: GameT
       setSession(s => ({ ...s, combo: 0, attempts: s.attempts + 1 }));
       if (r.code) setSlips(s => ({ ...s, [r.code!]: (s[r.code!] || 0) + 1 }));
     }
+    if (r.event === 'held') { setGlow(true); setTimeout(() => setGlow(false), 300); }
     if (r.event === 'part') {
       setGlow(true); setTimeout(() => setGlow(false), 300);
       if (topic.countSteps) setSession(s => ({ ...s, correct: s.correct + 1, attempts: s.attempts + 1, combo: s.combo + 1, best: Math.max(s.best, s.combo + 1) }));
@@ -210,7 +224,7 @@ const TypedPartsGame: React.FC<{ topicKey: string; level: Level; gameType: GameT
 
   const restart = (l: Level = level) => {
     if (l !== level) { navigate(`/9seal/skill/${topicKey}/${l}`); return; }
-    setSession(newSession()); setSlips({}); nextQuestion();
+    setSession(newSession()); setSlips({}); nextQuestion(true);
   };
 
   // ---------------------------------------------------------------- summary
@@ -344,7 +358,7 @@ const TypedPartsGame: React.FC<{ topicKey: string; level: Level; gameType: GameT
         </div>
 
         <div className="mt-4 min-h-[1.5rem] text-center text-sm text-slate-400 dark:text-slate-500">
-          {!typing.solved && part?.ask && <Mathy text={part.ask} />}
+          {!typing.solved && (typing.held ? SIMPLIFY_ASK : part?.ask) && <Mathy text={typing.held ? SIMPLIFY_ASK : part!.ask!} />}
           {q.onlyCurrent && !typing.solved && <span className="ml-2 text-slate-300 dark:text-slate-600">Step {typing.cur + 1} of {q.parts.length}</span>}
         </div>
         {typing.message && <div className="mt-3 rounded-2xl px-4 py-2.5 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-center">{typing.message}</div>}

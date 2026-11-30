@@ -4,7 +4,7 @@ import { TPQuestion } from '../utils/typedParts';
 import { generatePolygon } from '../utils/polygonBank';
 import { generateAngles } from '../utils/angleBank';
 import { generateDijkstra } from '../utils/dijkstraBank';
-import { generateSimTests, generateSimFind } from '../utils/similarBank';
+import { generateSimTests, generateSimFind, simTestsDeck, TestKind } from '../utils/similarBank';
 import { generateChords, generateCircles } from '../utils/circleBank';
 import { generateDegrees, generateWalks } from '../utils/networkBank';
 
@@ -19,7 +19,10 @@ export interface TopicDef {
   noun: string;                        // "Problem" or "Graph", shown as "Graph 2 / 3"
   countSteps: boolean;                 // score, streak and pace count each step, not each question
   levels: Record<Level, TopicLevel>;
-  generate: (level: Level, seed?: number) => TPQuestion;
+  generate: (level: Level, seed?: number, kind?: string) => TPQuestion;
+  /** Plans a round: the kind of each question, so every answer comes up and none comes up
+   * 3 times in a row. prev: the answers just before (a Time round that runs past one deck). */
+  deck?: (level: Level, n: number, prev: string[]) => { kinds: string[]; answers: string[] };
   slipLabels: Record<string, string>;
 }
 
@@ -117,30 +120,35 @@ export const SEAL9_TOPICS: Record<string, TopicDef> = {
   simtests: {
     title: 'Similarity Tests', blurb: 'Choose SSS, SAS, AAA or RHS', icon: '∼', color: 'bg-violet-500',
     noun: 'Problem', countSteps: false,
-    generate: (level, seed) => generateSimTests(level, seed),
+    generate: (level, seed, kind) => generateSimTests(level, seed, kind as TestKind | undefined),
+    deck: (level, n, prev) => simTestsDeck(level, n, prev),
     levels: {
       1: {
         name: 'Sides or angles', summary: 'Three pairs of sides (SSS) or two pairs of angles (AAA).', roundLength: 20,
         skills: [
           { title: 'SSS', text: 'All three pairs of matching sides are in the same ratio. Match shortest with shortest, then compare the ratios.' },
           { title: 'AAA', text: 'The matching angles are equal. Two pairs are enough, because the third pair is then equal too.' },
+          { title: 'A mix every round', text: 'Every round has both tests, about half each, and the same test never comes up three times in a row.' },
           { title: 'How to answer', text: 'Type the first letters (ss for SSS, aaa for AAA), click the test, or press Tab then Enter.' },
         ],
       },
       2: {
-        name: 'All four tests', summary: 'SSS, SAS, AAA and RHS, with the triangles turned and flipped.', roundLength: 20,
+        name: 'All four tests', summary: 'SSS, SAS, AAA and RHS, with the triangles turned and flipped. Every test comes up each round.', roundLength: 20,
         skills: [
+          { title: 'Every test, every round', text: 'All four tests come up about equally often, and the same test never comes up three times in a row.' },
           { title: 'SAS', text: 'Two pairs of matching sides are in the same ratio, and the angles between them are equal.' },
           { title: 'RHS', text: 'Both triangles are right-angled, and the hypotenuses and one other pair of sides are in the same ratio.' },
-          { title: 'SAS or RHS?', text: 'If the right angle is between the two given sides, the hypotenuse is not given: it is SAS.' },
+          { title: 'Right angles', text: 'A right angle with the hypotenuse and another side given is RHS. A right angle with another angle given (and no sides) is AAA.' },
           { title: 'Different angles marked', text: 'Find the third angle of each triangle, then compare all three.' },
         ],
       },
       3: {
-        name: 'Similar or not?', summary: 'Some pairs are not similar. Check every ratio and angle.', roundLength: 20,
+        name: 'Test, then match the corners', summary: 'Choose the test (or Not similar), then type which corner matches each corner.', roundLength: 10,
         skills: [
-          { title: 'Not similar', text: 'Choose Not similar when the ratios do not all match, the angles do not all match, or the equal angle is not between the two sides.' },
-          { title: 'Check them all', text: 'Work out every ratio. One that does not match is enough to show the triangles are not similar.' },
+          { title: 'Choose the test', text: 'As in Level 2, plus some pairs that are not similar. Choose Not similar when the ratios do not all match, the angles do not all match, or the equal angle is not between the two sides.' },
+          { title: 'Match the corners', text: 'For similar triangles, type the corner of the right-hand triangle that matches each corner of the left one: A ↦ D means A matches D. The letters are never in matching order, so use the sides and angles.' },
+          { title: 'How to match', text: 'SSS: shortest side with shortest side, and the corners opposite them match. SAS and AAA: equal angles match. RHS: right angle with right angle, then the hypotenuses.' },
+          { title: 'How to type it', text: 'Type one letter per row, or tap a corner in the diagram. Letters already used can’t be typed.' },
         ],
       },
     },
@@ -148,12 +156,14 @@ export const SEAL9_TOPICS: Record<string, TopicDef> = {
       'congruence-test': 'Using a congruence test (AAS or ASA)',
       'sss-ratios': 'SSS when the ratios do not all match',
       'sas-not-between': 'SAS when the angle is not between the sides',
-      'rhs-no-hyp': 'RHS when the hypotenuse is not given',
+      'rhs-no-sides': 'RHS when only angles are given (it is AAA)',
       'rhs-ratios': 'RHS when the ratios do not match',
       'aaa-third': 'Finding the third angle',
       'shortest': 'Matching shortest with shortest',
       'missed-test': 'Missing a test that works',
       'not-shown': 'Choosing a test for facts that are not marked',
+      'map-order': 'Matching the corners by letter order',
+      map: 'Matching the corners',
       test: 'Choosing the test',
     },
   },
@@ -165,8 +175,9 @@ export const SEAL9_TOPICS: Record<string, TopicDef> = {
       1: {
         name: 'Whole scale factors', summary: 'Scale factors 2, 3 and 4. Find the scale factor, then multiply.', roundLength: 10,
         skills: [
-          { title: 'Scale factor', text: 'Scale factor = image ÷ original. The first triangle named is the original: for △ABC ∼ △DEF, divide a side of △DEF by the matching side of △ABC.' },
-          { title: 'Find x', text: 'x is on the image, so multiply the matching side of the original by the scale factor.' },
+          { title: 'Scale factor', text: 'The question says which way round: "scale factor from △ABC to △DEF" means divide a side of △DEF by the matching side of △ABC.' },
+          { title: 'Simplify', text: 'Typing the two lengths as a fraction, like 10/5, turns green. Then type it simplified, like 2.' },
+          { title: 'Find x', text: 'x is on the second triangle, so multiply the matching side of the first triangle by the scale factor.' },
           { title: 'How to type it', text: 'Type the number only. It is checked as soon as it is complete.' },
         ],
       },
@@ -174,23 +185,23 @@ export const SEAL9_TOPICS: Record<string, TopicDef> = {
         name: 'Halves', summary: 'Scale factors like 1.5, 2.5 and ½. Multiply and divide.', roundLength: 10,
         skills: [
           { title: 'Decimal or fraction', text: 'Type 1.5 or 3/2: both are right. Use / for a fraction.' },
-          { title: 'Divide', text: 'y is on the original, so divide the matching side of the image by the scale factor.' },
-          { title: 'Crossed triangles', text: 'AB ∥ DE gives two triangles meeting at C, so △ABC ∼ △EDC. The scale factor is ED ÷ AB.' },
+          { title: 'Divide', text: 'y is on the first triangle, so divide the matching side of the second triangle by the scale factor.' },
+          { title: 'Crossed triangles', text: 'AB ∥ DE gives two triangles meeting at C, so △ABC ∼ △EDC. The scale factor from △ABC to △EDC is ED ÷ AB.' },
         ],
       },
       3: {
         name: 'Fractions and nested triangles', summary: 'Scale factors like ⅓, ⅔, ¾ and 4/3, and one triangle inside another.', roundLength: 10,
         skills: [
-          { title: 'Fractions', text: 'Type the fraction with /, for example 2/3. The scale factor is less than 1 when the image is smaller.' },
+          { title: 'Fractions', text: 'Type the fraction with /, for example 2/3. The scale factor is less than 1 when the second triangle is smaller.' },
           { title: 'Nested triangles', text: 'DE ∥ BC, so △ADE ∼ △ABC. Use the whole side AB = AD + DB, not DB.' },
           { title: 'Finding a part', text: 'To find DB, find AB first, then take away AD.' },
         ],
       },
     },
     slipLabels: {
-      'sf-upside-down': 'Scale factor upside down (it is image ÷ original)',
-      'divide-not-times': 'Dividing when the length is on the image',
-      'times-not-divide': 'Multiplying when the length is on the original',
+      'sf-upside-down': 'Scale factor upside down (divide by the "from" triangle)',
+      'divide-not-times': 'Dividing when the length is on the second triangle',
+      'times-not-divide': 'Multiplying when the length is on the first triangle',
       'added-difference': 'Adding the difference instead of scaling',
       'part-side': 'Using DB instead of the whole side AB',
       'whole-not-part': 'Giving AB instead of DB',

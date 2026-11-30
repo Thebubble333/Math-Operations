@@ -5,7 +5,7 @@
  * proportion to its label, and each marked angle measures what it says. In a pair of
  * separate triangles, the second one's overall size is not to scale (a scale factor of 3
  * would make the first one tiny), but its shape is. The tests measure all of this. */
-import { TPQuestion, NumberPart, ChoicePart, Slip, opt, makeRng, randInt, pick } from './typedParts';
+import { TPQuestion, NumberPart, ChoicePart, LetterPart, Slip, opt, makeRng, randInt, pick, spreadDeck } from './typedParts';
 import { P, Seg, Arc, arcSpan, arcRadius } from './angleBank';
 
 const RAD = Math.PI / 180;
@@ -26,7 +26,7 @@ export const angleAt = (o: P, p: P, r: P) => {
 // ---------------------------------------------------------------- figures
 /** A side label: written beside segment a–b, on the side away from the point `away`. */
 export interface Side { a: P; b: P; text: string; unknown?: boolean; away: P; clear?: number }   // clear: extra room (beside an arrow)
-export interface Corner { at: P; name: string }
+export interface Corner { at: P; name: string; tap?: boolean }   // tap: tapping the letter types it
 export interface Right { at: P; p1: P; p2: P }
 export interface SFig { segs: Seg[]; sides: Side[]; arcs: Arc[]; rights: Right[]; corners: Corner[] }
 export interface Box { x: number; y: number; w: number; h: number; text: string; kind: 'side' | 'angle' | 'corner' }
@@ -186,7 +186,7 @@ export function drawSFig(f: SFig): string {
   f.corners.forEach(c => {
     const b = cornerBox(c, f.segs);
     xs.push(b.x - b.w / 2, b.x + b.w / 2); ys.push(b.y - b.h / 2, b.y + b.h / 2);
-    out += `<text x="${f1(b.x)}" y="${f1(b.y)}" text-anchor="middle" dominant-baseline="central" font-family="Georgia, serif" font-style="italic" font-size="${CORNER_FONT}" fill="#475569">${c.name}</text>`;
+    out += `<text x="${f1(b.x)}" y="${f1(b.y)}" text-anchor="middle" dominant-baseline="central" font-family="Georgia, serif" font-style="italic" font-size="${CORNER_FONT}" fill="#475569"${c.tap ? ` class="cb-letter" data-vertex="${c.name}" style="cursor:pointer"` : ''}>${c.name}</text>`;
   });
   const x0 = Math.min(...xs) - 8, y0 = Math.min(...ys) - 8, x1 = Math.max(...xs) + 8, y1 = Math.max(...ys) + 8;
   return `<svg viewBox="${f1(x0)} ${f1(y0)} ${f1(x1 - x0)} ${f1(y1 - y0)}" style="max-height:300px" xmlns="http://www.w3.org/2000/svg">${out}</svg>`;
@@ -195,7 +195,7 @@ export function drawSFig(f: SFig): string {
 // ---------------------------------------------------------------- triangles
 /** A triangle: vertices, a label (or null) for each side (side i runs from V[i] to V[i+1]),
  * a label for each angle, and which corner (if any) has a right-angle mark. */
-export interface Tri { V: P[]; side: (string | null)[]; angle: (string | null)[]; right: number | null; names?: string[]; unknown?: boolean[] }
+export interface Tri { V: P[]; side: (string | null)[]; angle: (string | null)[]; right: number | null; names?: string[]; unknown?: boolean[]; tap?: boolean }
 const angleOf = (V: P[], i: number) => angleAt(V[i], V[(i + 2) % 3], V[(i + 1) % 3]);
 export const triAngles = (V: P[]) => [0, 1, 2].map(i => angleOf(V, i));
 /** How far apart the two shapes are: the biggest difference between their sorted angles. */
@@ -227,7 +227,7 @@ function triFig(t: Tri): SFig {
     if (t.side[i] !== null) f.sides.push({ a, b, text: t.side[i]!, unknown: t.unknown?.[i], away: c });
     if (t.angle[i] !== null) f.arcs.push({ at: t.V[i], p1: t.V[(i + 2) % 3], p2: t.V[(i + 1) % 3], text: t.angle[i]! });
     if (t.right === i) f.rights.push({ at: t.V[i], p1: t.V[(i + 2) % 3], p2: t.V[(i + 1) % 3] });
-    if (t.names) f.corners.push({ at: t.V[i], name: t.names[i] });
+    if (t.names) f.corners.push({ at: t.V[i], name: t.names[i], ...(t.tap ? { tap: true } : {}) });
   }
   return f;
 }
@@ -260,47 +260,80 @@ const reduce = ([p, q]: Fr): Fr => { const g = gcd(p, q); return [p / g, q / g];
 const terminates = (q: number) => { while (q % 2 === 0) q /= 2; while (q % 5 === 0) q /= 5; return q === 1; };
 /** The right spellings of a fraction: the decimal if it ends within 2 places, the simplest
  * fraction, and the ratio of the two lengths as written in the diagram (e.g. 10/4). */
-export function spell(f: Fr, raw?: [number, number]): { answer: string; forms: string[] } {
+export function spell(f: Fr, raw?: [number, number]): { answer: string; forms: string[]; unsimplified: string[] } {
   const [p, q] = reduce(f);
   const forms = new Set<string>();
   let answer: string;
   if (q === 1) answer = String(p);
   else if (terminates(q) && Number.isInteger(p / q * 100)) { answer = fmt(p / q); forms.add(`${p}/${q}`); }
   else answer = `${p}/${q}`;
-  if (raw && Number.isInteger(raw[0]) && Number.isInteger(raw[1]) && raw[1] !== 1) forms.add(`${raw[0]}/${raw[1]}`);
+  // the lengths as written (e.g. 10/4): right, but not simplified yet, unless already simplest
+  const unsimplified: string[] = [];
+  if (raw && Number.isInteger(raw[0]) && Number.isInteger(raw[1]) && raw[1] !== 1) {
+    const r = `${raw[0]}/${raw[1]}`;
+    if (gcd(raw[0], raw[1]) === 1) forms.add(r); else unsimplified.push(r);
+  }
   forms.delete(answer);
-  return { answer, forms: [...forms] };
+  return { answer, forms: [...forms], unsimplified };
 }
 export const valueOf = (s: string) => (s.includes('/') ? Number(s.split('/')[0]) / Number(s.split('/')[1]) : Number(s));
 
 const keepSlips = (right: string[], slips: (Slip | false | null)[]) =>
   slips.filter((s): s is Slip => !!s && !right.includes(s.value) && valueOf(s.value) > 0 && Number.isFinite(valueOf(s.value)))
     .filter((s, i, all) => all.findIndex(t => t.value === s.value) === i);
-const numPart = (label: string, answer: string, code: string, slips: (Slip | false | null)[], forms: string[] = [], ask?: string): NumberPart => {
-  const right = [answer, ...forms];
-  return { kind: 'number', label, answer, ...(forms.length ? { forms } : {}), code, slips: keepSlips(right, slips), ask };
+const numPart = (label: string, answer: string, code: string, slips: (Slip | false | null)[], forms: string[] = [], ask?: string, unsimplified: string[] = []): NumberPart => {
+  const right = [answer, ...forms, ...unsimplified];
+  unsimplified = unsimplified.filter(u => ![answer, ...forms].some(r => u.startsWith(r)));
+  return { kind: 'number', label, answer, ...(forms.length ? { forms } : {}), ...(unsimplified.length ? { unsimplified } : {}), code, slips: keepSlips(right, slips), ask };
 };
+/** The scale factor's label says which way round it goes. */
+const sfLabel = (from: string, to: string) => `scale factor from ${from} to ${to} =`;
 const sl = (value: number | string, code: string, message: string): Slip => ({ value: typeof value === 'number' ? fmt(value) : value, code, message });
 /** A misconception that is a fraction: one slip for each way of writing it. */
 const fracSlips = (f: Fr, raw: [number, number] | undefined, code: string, message: string): Slip[] => {
   const s = spell(f, raw);
-  return [s.answer, ...s.forms].map(v => sl(v, code, message));
+  return [s.answer, ...s.forms, ...s.unsimplified].map(v => sl(v, code, message));
 };
 
 // ---------------------------------------------------------------- similarity tests
-export type TestKind = 'SSS' | 'SAS' | 'SAS-right' | 'AAA' | 'AAA-third' | 'RHS' | 'NS-sss' | 'NS-sas' | 'NS-aaa' | 'NS-rhs';
-export const TEST_LEVEL_ITEMS: Record<1 | 2 | 3, TestKind[]> = {
-  1: ['SSS', 'AAA'],
-  2: ['SSS', 'SSS', 'SAS', 'SAS', 'SAS-right', 'AAA', 'AAA-third', 'RHS', 'RHS'],
-  3: ['SSS', 'SAS', 'SAS-right', 'AAA-third', 'RHS', 'NS-sss', 'NS-sas', 'NS-aaa', 'NS-rhs'],
+/** A pair with a right angle is always RHS (hypotenuse and another side given) or AAA-right
+ * (the right angle and one other angle given, no sides). It is never SAS. */
+export type TestKind = 'SSS' | 'SAS' | 'AAA' | 'AAA-third' | 'AAA-right' | 'RHS' | 'NS-sss' | 'NS-sas' | 'NS-aaa' | 'NS-rhs';
+/** For each level, the answers that come up and the kinds of question behind each one.
+ * Each round shares its questions evenly between the answers (see spreadDeck). */
+export const TEST_GROUPS: Record<1 | 2 | 3, Record<string, TestKind[]>> = {
+  1: { SSS: ['SSS'], AAA: ['AAA'] },
+  2: { SSS: ['SSS'], SAS: ['SAS'], AAA: ['AAA', 'AAA-third', 'AAA-right'], RHS: ['RHS'] },
+  3: { SSS: ['SSS'], SAS: ['SAS'], AAA: ['AAA-third', 'AAA-right', 'AAA'], RHS: ['RHS'], NS: ['NS-sss', 'NS-sas', 'NS-aaa', 'NS-rhs'] },
 };
-export const TEST_KINDS: TestKind[] = ['SSS', 'SAS', 'SAS-right', 'AAA', 'AAA-third', 'RHS', 'NS-sss', 'NS-sas', 'NS-aaa', 'NS-rhs'];
+export const TEST_LEVEL_ITEMS: Record<1 | 2 | 3, TestKind[]> = {
+  1: Object.values(TEST_GROUPS[1]).flat(), 2: Object.values(TEST_GROUPS[2]).flat(), 3: Object.values(TEST_GROUPS[3]).flat(),
+};
+/** The kinds of question for one round, in order: every answer comes up, never 3 in a row. */
+export const simTestsDeck = (level: 1 | 2 | 3, n: number, prev: string[] = [], seed?: number) =>
+  spreadDeck(makeRng(seed), TEST_GROUPS[level], n, prev);
+
+/** Corner letters for level 3: the left triangle's set, then the right triangle's. */
+const LETTER_SETS: [string[], string[]][] = [
+  [['A', 'B', 'C'], ['D', 'E', 'F']], [['A', 'B', 'C'], ['X', 'Y', 'Z']], [['P', 'Q', 'R'], ['X', 'Y', 'Z']],
+  [['L', 'M', 'N'], ['P', 'Q', 'R']], [['D', 'E', 'F'], ['P', 'Q', 'R']],
+];
+/** How to find the matching corners, for each test (shown when a corner is matched by letter order). */
+const MATCH_HINT: Record<string, string> = {
+  SSS: 'Match shortest side with shortest side: the corners opposite them match.',
+  SAS: 'Match the equal angles, then the sides that are in the same ratio.',
+  AAA: 'Match the corners with equal angles (find the third angle if you need it).',
+  RHS: 'Match the right angles, then the hypotenuses and the other pair of sides.',
+};
+export const MAP_ASK = 'Type the matching corner of the other triangle.';
+const shuffle = <T,>(rng: () => number, a: T[]): T[] => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+export const TEST_KINDS: TestKind[] = ['SSS', 'SAS', 'AAA', 'AAA-third', 'AAA-right', 'RHS', 'NS-sss', 'NS-sas', 'NS-aaa', 'NS-rhs'];
 const answerOf = (k: TestKind) => (k.startsWith('NS') ? 'NS' : k.split('-')[0]);
 const TRIPLES: [number, number, number][] = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17], [9, 12, 15]];
 
 const deg = (a: number) => `${a}°`;
 const sidesShown = (k: TestKind) => (k === 'SSS' || k === 'NS-sss' ? 3 : k.startsWith('AAA') || k === 'NS-aaa' ? 0 : 2);
-const hasRight = (k: TestKind) => k === 'SAS-right' || k === 'RHS' || k === 'NS-rhs';
+const hasRight = (k: TestKind) => k === 'AAA-right' || k === 'RHS' || k === 'NS-rhs';
 
 /** Why a wrong option is wrong, for this kind of question. */
 function optionSlip(kind: TestKind, option: string): Slip {
@@ -322,13 +355,14 @@ function optionSlip(kind: TestKind, option: string): Slip {
   }
   if (option === 'RHS') {
     if (kind === 'NS-rhs') return S('rhs-ratios', 'The hypotenuses and the other pair of sides must be in the same ratio. Here they are not.');
-    if (kind === 'SAS-right') return S('rhs-no-hyp', 'The hypotenuse is not given. The right angle is between the two sides: SAS.');
+    if (kind === 'AAA-right') return S('rhs-no-sides', 'RHS needs the hypotenuse and another side, and no sides are given. The right angles and another pair of angles match: AAA.');
     return S('not-shown', 'There is no right angle.');
   }
   // "Not similar" when they are
   if (kind === 'SSS') return S('shortest', 'Match shortest with shortest: all three ratios are the same.');
   if (kind === 'AAA-third') return S('aaa-third', 'Find the third angle: all three angles match.');
   if (kind === 'AAA') return S('missed-test', 'Two pairs of angles are equal, so the third pair is too: AAA.');
+  if (kind === 'AAA-right') return S('missed-test', 'Both have a right angle, and another pair of angles is equal (find the third angle if you need it): AAA.');
   if (kind === 'RHS') return S('missed-test', 'Both are right-angled, and the hypotenuses and another pair of sides are in the same ratio: RHS.');
   return S('missed-test', 'Two pairs of sides are in the same ratio and the angle between them is equal: SAS.');
 }
@@ -357,18 +391,17 @@ function buildTest(kind: TestKind, level: number, rng: () => number): { t1: Tri;
     if (!V2 || !okShape(V2, 28, 115) || triAngles(V2).some(a => Math.abs(a - 90) < 6)) return null;
     return { t1: { V: V1, side: s.map(fmt), angle: none(), right: null }, t2: { V: V2, side: s2.map(fmt), angle: none(), right: null }, k };
   }
-  if (kind === 'SAS' || kind === 'SAS-right' || kind === 'NS-sas') {
+  if (kind === 'SAS' || kind === 'NS-sas') {
     const p = randInt(rng, 3, 10), q = randInt(rng, 3, 10);
     if (p === q) return null;
-    const th = kind === 'SAS-right' ? 90 : 5 * randInt(rng, 7, 23);
-    if (kind !== 'SAS-right' && Math.abs(th - 90) < 15) return null;
+    const th = 5 * randInt(rng, 7, 23);
+    if (Math.abs(th - 90) < 15) return null;              // never a right angle between the sides
     const V1 = fromSAS(p, q, th);
     if (!okShape(V1, 25, 120)) return null;
-    const lab = (a: number, b: number, right: boolean): Tri =>
-      ({ V: [], side: [fmt(a), null, fmt(b)], angle: [right ? null : deg(th), null, null], right: right ? 0 : null });
-    const t1 = { ...lab(p, q, kind === 'SAS-right'), V: V1 };
+    const lab = (a: number, b: number): Tri => ({ V: [], side: [fmt(a), null, fmt(b)], angle: [deg(th), null, null], right: null });
+    const t1 = { ...lab(p, q), V: V1 };
     if (!sizeOk([p * k, q * k])) return null;
-    if (kind !== 'NS-sas') return { t1, t2: { ...lab(p * k, q * k, kind === 'SAS-right'), V: V1.map(v => [v[0] * k, v[1] * k] as P) }, k };
+    if (kind !== 'NS-sas') return { t1, t2: { ...lab(p * k, q * k), V: V1.map(v => [v[0] * k, v[1] * k] as P) }, k };
     // the same two sides, but the equal angle is not between them: kp = V0V1, kq = V1V2, angle at V0
     const kp = p * k, kq = q * k;
     const disc = kq * kq - kp * kp * Math.sin(th * RAD) ** 2;
@@ -378,6 +411,15 @@ function buildTest(kind: TestKind, level: number, rng: () => number): { t1: Tri;
     const V2: P[] = [[0, 0], [kp, 0], [t * Math.cos(th * RAD), -t * Math.sin(th * RAD)]];
     if (!okShape(V2, 25, 125)) return null;
     return { t1, t2: { V: V2, side: [fmt(kp), fmt(kq), null], angle: [deg(th), null, null], right: null }, k };
+  }
+  if (kind === 'AAA-right') {
+    // a right angle at V0 and one other angle; the second triangle shows the same angle or the third one
+    const b = 5 * randInt(rng, 5, 12), c = 90 - b;
+    if (Math.abs(b - c) < 10) return null;               // not close to 45°, so the corners are easy to tell apart
+    const V1 = fromAngles(90, b);
+    const t1: Tri = { V: V1, side: none(), angle: [null, deg(b), null], right: 0 };
+    const showC = rng() < 0.5;
+    return { t1, t2: { V: V1.map(v => [v[0] * k, v[1] * k] as P), side: none(), angle: [null, showC ? null : deg(b), showC ? deg(c) : null], right: 0 }, k };
   }
   if (kind === 'AAA' || kind === 'AAA-third' || kind === 'NS-aaa') {
     const a = 5 * randInt(rng, 8, 20), b = 5 * randInt(rng, 8, 20), c = 180 - a - b;
@@ -422,19 +464,47 @@ export function generateSimTests(level: 1 | 2 | 3, seed?: number, kind?: TestKin
     if (!hasRight(kd) && [b.t1, b.t2].some(t => triAngles(t.V).some(x => Math.abs(x - 90) < 6))) continue;
     // the smaller triangle is not always on the left
     const swap = level > 1 && rng() < 0.4;
-    const { fig, tris } = swap ? drawPair(b.t2, b.t1, 1 / b.k, rng, level > 1) : drawPair(b.t1, b.t2, b.k, rng, level > 1);
-    if (layoutProblems(fig).length) continue;
+    const { fig: fig0, tris } = swap ? drawPair(b.t2, b.t1, 1 / b.k, rng, level > 1) : drawPair(b.t1, b.t2, b.k, rng, level > 1);
+    if (layoutProblems(fig0).length) continue;
     const names = level === 3 ? ['SSS', 'SAS', 'AAA', 'RHS', 'NS'] : ['SSS', 'SAS', 'AAA', 'RHS'];
     const answer = answerOf(kd);
+    // level 3: name the corners, then match each corner of the left triangle to the right one
+    const rows: LetterPart[] = [];
+    if (level === 3) {
+      const [L1, L2] = pick(rng, LETTER_SETS);
+      const p1 = shuffle(rng, [0, 1, 2]);
+      let p2 = shuffle(rng, [0, 1, 2]);
+      // never matched by letter order (A to D, B to E, C to F), so the mapping has to be worked out
+      const inOrder = () => [0, 1, 2].every(i => p1[i] === p2[i]);
+      for (let g = 0; g < 20 && inOrder(); g++) p2 = shuffle(rng, [0, 1, 2]);
+      if (inOrder()) continue;
+      tris[0].names = p1.map(j => L1[j]); tris[1].names = p2.map(j => L2[j]);
+      tris[0].tap = tris[1].tap = true;
+      if (answer !== 'NS') {
+        const used: string[] = [];
+        for (const a of L1) {
+          const want = tris[1].names[tris[0].names.indexOf(a)];
+          const byOrder = L2[L1.indexOf(a)];
+          const allowed = L2.filter(l => !used.includes(l));
+          rows.push({
+            kind: 'letter', label: `${a} ↦`, answer: want, allowed, code: 'map', ask: MAP_ASK,
+            slips: byOrder !== want && allowed.includes(byOrder) ? [{ value: byOrder, code: 'map-order', message: `Not by letter order. ${MATCH_HINT[answer]}` }] : [],
+          });
+          used.push(want);
+        }
+      }
+    }
     const options = names.map(v => (v === 'NS' ? opt('Not similar', 'NS', ['notsimilar']) : opt(v)));
     const part: ChoicePart = {
       kind: 'choice', label: 'Test:', answer, options, code: 'test', ask: TEST_ASK,
       slips: names.filter(v => v !== answer).map(v => optionSlip(kd, v)),
       traps: ['aas', 'asa'].map(key => ({ key, slip: { value: key.toUpperCase(), code: 'congruence-test', message: CONGRUENCE_WORD } })),
     };
+    const fig = level === 3 ? merge(triFig(tris[0]), triFig(tris[1])) : fig0;
+    if (level === 3 && layoutProblems(fig).length) continue;
     return {
-      prompt: level === 3 ? 'Are these triangles similar? Choose the test, or Not similar.' : 'Which test shows these triangles are similar?',
-      parts: [part], svg: drawSFig(fig), figureLabel: 'two triangles',
+      prompt: level === 3 ? 'Are these triangles similar? Choose the test (or Not similar), then match the corners.' : 'Which test shows these triangles are similar?',
+      parts: [part, ...rows], svg: drawSFig(fig), figureLabel: 'two triangles',
       meta: { kind: kd, fig, tris },
     };
   }
@@ -456,8 +526,8 @@ const FIND_SCALES: Record<number, Fr[]> = {
   2: [[3, 2], [5, 2], [1, 2], [2, 1], [3, 1]],
   3: [[1, 3], [2, 3], [3, 4], [4, 3], [3, 2]],
 };
-export const SF_ASK = 'Scale factor = image ÷ original. Type a fraction like 3/4, or a decimal.';
-const SF_ASK_WHOLE = 'Scale factor = image ÷ original.';
+export const SF_ASK = 'Divide a side of the second triangle by the matching side of the first. Type a fraction like 3/4, or a decimal.';
+const SF_ASK_WHOLE = 'Divide a side of the second triangle by the matching side of the first.';
 const sideName = (names: string[], i: number) => names[i] + names[(i + 1) % 3];
 
 export function generateSimFind(level: 1 | 2 | 3, seed?: number, kind?: FindKind): TPQuestion {
@@ -476,23 +546,23 @@ export function generateSimFind(level: 1 | 2 | 3, seed?: number, kind?: FindKind
 const parts3 = (wantX: boolean, wantY: boolean) => `Find the scale factor, then ${wantX && wantY ? 'x and y' : wantX ? 'x' : 'y'}.`;
 
 /** The scale factor part, from a known pair of lengths (original, image). */
-function sfPart(k: Fr, orig: number, img: number, origName: string, imgName: string, level: number): NumberPart {
+function sfPart(k: Fr, orig: number, img: number, origName: string, imgName: string, level: number, fromT: string, toT: string): NumberPart {
   const s = spell(k, [img, orig]);
-  const msg = `Upside down. Scale factor = ${imgName} ÷ ${origName} (image ÷ original).`;
-  return numPart('scale factor =', s.answer, 'sf', fracSlips([k[1], k[0]], [orig, img], 'sf-upside-down', msg), s.forms, level === 1 ? SF_ASK_WHOLE : SF_ASK);
+  const msg = `Upside down. From ${fromT} to ${toT} is ${imgName} ÷ ${origName}.`;
+  return numPart(sfLabel(fromT, toT), s.answer, 'sf', fracSlips([k[1], k[0]], [orig, img], 'sf-upside-down', msg), s.forms, level === 1 ? SF_ASK_WHOLE : SF_ASK, s.unsimplified);
 }
 /** x on the image: multiply. y on the original: divide. */
 function timesPart(label: string, orig: number, kv: number, pairDiff: number, imageName: string): NumberPart {
   const ans = orig * kv;
   return numPart(label, fmt(ans), 'times', [
-    nice(orig / kv) && sl(orig / kv, 'divide-not-times', `${label.replace(' =', '')} is on ${imageName}, the image: multiply by the scale factor.`),
+    nice(orig / kv) && sl(orig / kv, 'divide-not-times', `${label.replace(' =', '')} is on ${imageName}: multiply by the scale factor.`),
     nice(orig + pairDiff) && sl(orig + pairDiff, 'added-difference', 'Similar shapes are scaled, not added to: multiply by the scale factor.'),
   ]);
 }
 function dividePart(label: string, img: number, kv: number, pairDiff: number, origName: string): NumberPart {
   const ans = img / kv;
   return numPart(label, fmt(ans), 'divide', [
-    nice(img * kv) && sl(img * kv, 'times-not-divide', `${label.replace(' =', '')} is on ${origName}, the original: divide by the scale factor.`),
+    nice(img * kv) && sl(img * kv, 'times-not-divide', `${label.replace(' =', '')} is on ${origName}: divide by the scale factor.`),
     nice(img - pairDiff) && sl(img - pairDiff, 'added-difference', 'Similar shapes are scaled, not added to: divide by the scale factor.'),
   ]);
 }
@@ -523,7 +593,7 @@ function findPair(level: number, rng: () => number): TPQuestion | null {
   const { fig, tris } = swap ? drawPair(t2, t1, 1 / kv, rng, level > 1) : drawPair(t1, t2, kv, rng, level > 1);
   const T1 = `△${n1.join('')}`, T2 = `△${n2.join('')}`;
   const diff = img[jk] - s[jk];
-  const parts: NumberPart[] = [sfPart(k, s[jk], img[jk], sideName(n1, jk), sideName(n2, jk), level)];
+  const parts: NumberPart[] = [sfPart(k, s[jk], img[jk], sideName(n1, jk), sideName(n2, jk), level, T1, T2)];
   if (wantX) parts.push(timesPart('x =', s[jx], kv, diff, T2));
   if (wantY) parts.push(dividePart('y =', img[jy], kv, diff, T1));
   return {
@@ -562,7 +632,7 @@ function findCross(level: number, rng: () => number): TPQuestion | null {
   const bb = bbox(figPoints(f));
   const sc = Math.min(300 / (bb.x1 - bb.x0), 230 / (bb.y1 - bb.y0));
   f = mapFig(f, p => [(p[0] - bb.x0) * sc, (p[1] - bb.y0) * sc]);
-  const parts: NumberPart[] = [sfPart(k, ab, ed, 'AB', 'ED', level), timesPart('x =', ac, kv, ed - ab, '△EDC')];
+  const parts: NumberPart[] = [sfPart(k, ab, ed, 'AB', 'ED', level, '△ABC', '△EDC'), timesPart('x =', ac, kv, ed - ab, '△EDC')];
   if (wantY) parts.push(dividePart('y =', dc, kv, ed - ab, '△ABC'));
   return {
     prompt: `AB ∥ DE, so △ABC ∼ △EDC. ${parts3(true, wantY)}`, parts, svg: drawSFig(f), figureLabel: 'two triangles crossing at C',
@@ -611,15 +681,15 @@ function findNested(level: number, rng: () => number, partSide: boolean): TPQues
     const s = spell(k, reverse ? [ad, ab] : [ab, ad]);
     const upside: Fr = [k[1], k[0]];
     const partK: Fr = reverse ? reduce([ad, db]) : reduce([db, ad]);
-    const sf = numPart('scale factor =', s.answer, 'sf', [
+    const sf = numPart(reverse ? sfLabel('△ABC', '△ADE') : sfLabel('△ADE', '△ABC'), s.answer, 'sf', [
       ...fracSlips(partK, undefined, 'part-side', partMsg),
-      ...fracSlips(upside, undefined, 'sf-upside-down', `Upside down. Scale factor = image ÷ original: ${reverse ? 'AD ÷ AB' : 'AB ÷ AD'}.`),
-    ], s.forms, SF_ASK);
+      ...fracSlips(upside, undefined, 'sf-upside-down', `Upside down. ${reverse ? 'From △ABC to △ADE is AD ÷ AB' : 'From △ADE to △ABC is AB ÷ AD'}.`),
+    ], s.forms, SF_ASK, s.unsimplified);
     const pv = partK[0] / partK[1];
     const known = xOnBig ? de : bc, ans = known * kv;
     const x = numPart('x =', fmt(ans), 'times', [
       nice(known * pv) && sl(known * pv, 'part-side', partMsg),
-      nice(known / kv) && sl(known / kv, 'divide-not-times', `x is on ${reverse ? '△ADE' : '△ABC'}, the image: multiply by the scale factor.`),
+      nice(known / kv) && sl(known / kv, 'divide-not-times', `x is on ${reverse ? '△ADE' : '△ABC'}: multiply by the scale factor.`),
     ]);
     parts = [sf, x];
     prompt = `DE ∥ BC, so ${reverse ? '△ABC ∼ △ADE' : '△ADE ∼ △ABC'}. Find the scale factor, then x.`;
@@ -628,9 +698,9 @@ function findNested(level: number, rng: () => number, partSide: boolean): TPQues
     f.sides.push({ a: A, b: D, text: fmt(ad), away: cen }, { a: D, b: B, text: 'x', unknown: true, away: cen });
     f.sides.push({ a: D, b: E, text: fmt(de), away: A, clear: 8 }, { a: B, b: C, text: fmt(bc), away: A, clear: 8 });
     const s = spell(k, [bc, de]);
-    const sf = numPart('scale factor =', s.answer, 'sf', fracSlips([k[1], k[0]], [de, bc], 'sf-upside-down', 'Upside down. Scale factor = BC ÷ DE (image ÷ original).'), s.forms, SF_ASK);
+    const sf = numPart(sfLabel('△ADE', '△ABC'), s.answer, 'sf', fracSlips([k[1], k[0]], [de, bc], 'sf-upside-down', 'Upside down. From △ADE to △ABC is BC ÷ DE.'), s.forms, SF_ASK, s.unsimplified);
     const abPart = numPart('AB =', fmt(ab), 'times', [
-      nice(ad / kv) && sl(ad / kv, 'divide-not-times', 'AB is on △ABC, the image: multiply AD by the scale factor.'),
+      nice(ad / kv) && sl(ad / kv, 'divide-not-times', 'AB is on △ABC: multiply AD by the scale factor.'),
     ]);
     const x = numPart('x =', fmt(db), 'subtract', [sl(ab, 'whole-not-part', 'That is all of AB. x is only DB = AB − AD.')]);
     parts = [sf, abPart, x];
