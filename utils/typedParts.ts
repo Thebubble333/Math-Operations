@@ -24,7 +24,10 @@ interface PartBase {
 /** forms: other spellings that are also right, e.g. answer "1.5" with forms ["3/2", "6/4"].
  * A part with forms, or with a "." or "/" in its answer, is checked spelling by spelling:
  * as soon as the typing can no longer become a right spelling (or a named misconception), it is wrong. */
-export type NumberPart = PartBase & { kind: 'number'; answer: string; forms?: string[] };
+/** unsimplified: a right value not yet in simplest form (e.g. 10/4 for 2.5). Typing it turns it
+ * green and keeps the part open: the student then types the simplified value. */
+export type NumberPart = PartBase & { kind: 'number'; answer: string; forms?: string[]; unsimplified?: string[] };
+export const SIMPLIFY_ASK = 'Right. Now simplify it.';
 export type LetterPart = PartBase & { kind: 'letter'; answer: string; allowed: string[] };
 export type PathPart = PartBase & {
   kind: 'path'; start: string; end: string; answer: string;   // answer includes the start letter, e.g. "ACBDF"
@@ -63,9 +66,10 @@ export interface TPQuestion {
 
 export interface TypingState {
   cur: number; buf: string; misses: number;
+  held?: string;            // an unsimplified answer already typed for this part (shown green)
   message: string; reveal: string; solved: boolean; flash: number;
 }
-export type TypingEvent = 'none' | 'typed' | 'reject' | 'wrong' | 'part' | 'solved';
+export type TypingEvent = 'none' | 'typed' | 'reject' | 'wrong' | 'held' | 'part' | 'solved';
 export interface PressResult { state: TypingState; event: TypingEvent; code?: string }
 
 export const createTyping = (): TypingState => ({ cur: 0, buf: '', misses: 0, message: '', reveal: '', solved: false, flash: 0 });
@@ -81,7 +85,7 @@ export const showAnswer = (p: Part) =>
 export function reachableSlips(p: Part): Slip[] {
   const all = p.slips || [];
   if (p.kind !== 'number') return all;
-  const right = spellings(p);
+  const right = [...spellings(p), ...(p.unsimplified || [])];
   return all.filter(sl => !right.some(r => sl.value.startsWith(r) || r.startsWith(sl.value))
     && !all.some(o => o !== sl && o.value.length > sl.value.length && o.value.startsWith(sl.value)));
 }
@@ -89,14 +93,14 @@ export function reachableSlips(p: Part): Slip[] {
 /** Every right spelling of a number part. */
 export const spellings = (p: NumberPart) => [p.answer, ...(p.forms || [])];
 /** Checked spelling by spelling (fractions and decimals), rather than by length. */
-export const exactNumber = (p: NumberPart) => !!p.forms?.length || /[./]/.test(p.answer);
-const allows = (p: NumberPart, ch: string) => [...spellings(p), ...(p.slips || []).map(s => s.value)].some(v => v.includes(ch));
+export const exactNumber = (p: NumberPart) => !!p.forms?.length || !!p.unsimplified?.length || /[./]/.test(p.answer);
+const allows = (p: NumberPart, ch: string) => [...spellings(p), ...(p.unsimplified || []), ...(p.slips || []).map(s => s.value)].some(v => v.includes(ch));
 const allowsDot = (p: NumberPart) => allows(p, '.');
 
 function complete(s: TypingState, q: TPQuestion): PressResult {
   const last = s.cur === q.parts.length - 1;
   return {
-    state: { ...s, cur: last ? s.cur : s.cur + 1, buf: '', misses: 0, message: '', reveal: '', solved: last },
+    state: { ...s, cur: last ? s.cur : s.cur + 1, buf: '', misses: 0, message: '', reveal: '', held: '', solved: last },
     event: last ? 'solved' : 'part',
   };
 }
@@ -194,9 +198,13 @@ export function press(s: TypingState, q: TPQuestion, key: string): PressResult {
       const nb = s.buf + key;
       const right = spellings(p), slips = reachableSlips(p);
       // a 0 nothing could start with is an impossible key
-      if (!s.buf && key === '0' && ![...right, ...slips.map(sl => sl.value)].some(v => v.startsWith('0'))) return reject(s);
+      if (!s.buf && key === '0' && ![...right, ...(p.unsimplified || []), ...slips.map(sl => sl.value)].some(v => v.startsWith('0'))) return reject(s);
       if (right.includes(nb)) return complete(s, q);
-      if (right.some(r => r.startsWith(nb))) return typed(s, nb);
+      // a right value that still needs simplifying: keep it (green) and ask for the simplest form
+      const unsimp = s.held ? [] : (p.unsimplified || []);
+      if (unsimp.includes(nb) && !right.some(r => r.startsWith(nb)))
+        return { state: { ...s, buf: '', held: nb, message: '', reveal: '' }, event: 'held' };
+      if (right.some(r => r.startsWith(nb)) || unsimp.some(u => u.startsWith(nb))) return typed(s, nb);
       // early-stop rule: let a misconception be typed in full before it is checked
       if (slips.some(sl => sl.value.length > nb.length && sl.value.startsWith(nb))) return typed(s, nb);
       return wrong(s, p, slips.find(sl => sl.value === nb));
@@ -272,3 +280,38 @@ export function makeRng(seed?: number): () => number {
 }
 export const randInt = (rng: () => number, lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
 export const pick = <T,>(rng: () => number, list: T[]): T => list[Math.floor(rng() * list.length)];
+
+/** Plan a round so every answer comes up and none comes up 3 times in a row.
+ * groups: for each answer, the kinds of question that have it (a kind listed twice comes up
+ * about twice as often). The answers share the n questions as evenly as possible.
+ * prev: the answers just before this round (for Time rounds that run past one deck).
+ * Returns the kind of each question in order, and the answer of each. */
+export function spreadDeck(rng: () => number, groups: Record<string, string[]>, n: number, prev: string[] = []): { kinds: string[]; answers: string[] } {
+  const answers = Object.keys(groups);
+  const base = Math.floor(n / answers.length);
+  const extra = answers.slice().sort(() => rng() - 0.5).slice(0, n - base * answers.length);
+  const count: Record<string, number> = {};
+  for (const a of answers) count[a] = base + (extra.includes(a) ? 1 : 0);
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const left = { ...count }, order: string[] = [];
+    const run = () => { const all = [...prev, ...order]; const L = all.length; return L >= 2 && all[L - 1] === all[L - 2] ? all[L - 1] : null; };
+    for (let i = 0; i < n; i++) {
+      const banned = run();
+      // an answer with many left goes first, so the round never ends in a forced streak
+      const open = answers.filter(a => left[a] > 0 && a !== banned);
+      if (!open.length) break;
+      const most = Math.max(...answers.map(a => left[a]));
+      const forced = open.filter(a => left[a] === most && most > (n - i) / 2);
+      const pool = forced.length ? forced : open.flatMap(a => Array(left[a]).fill(a));
+      const a = pool[Math.floor(rng() * pool.length)];
+      order.push(a); left[a]--;
+    }
+    if (order.length < n) continue;
+    // the kinds inside each answer are spread out too, starting at a random one
+    const shift: Record<string, number> = {};
+    for (const a of answers) shift[a] = Math.floor(rng() * groups[a].length);
+    const seen: Record<string, number> = {};
+    return { kinds: order.map(a => { const g = groups[a], i = (seen[a] || 0) + shift[a]; seen[a] = (seen[a] || 0) + 1; return g[i % g.length]; }), answers: order };
+  }
+  throw new Error('no deck found');
+}

@@ -1,11 +1,11 @@
 /* Types every answer on the 9 SEAL typed-parts pages (Polygon Angles, Angle Chase, Similar Triangles, Circles, Dijkstra, Networks) key by key.
  * Run with: npm run test:seal9 */
-import { press, choose, createTyping, keypadKeys, reachableSlips, showPath, spellings, exactNumber, TPQuestion, TypingState, Part, ChoicePart, RoutePart, NumberPart } from '../utils/typedParts';
+import { press, choose, createTyping, keypadKeys, reachableSlips, showPath, spellings, exactNumber, TPQuestion, TypingState, Part, ChoicePart, RoutePart, NumberPart, LetterPart as _LP } from '../utils/typedParts';
 import { generateDegrees, generateWalks, LAYOUTS, layoutProblems as netLayoutProblems, findRoutes, Graph } from '../utils/networkBank';
 import { generatePolygon, POLYGON_TYPES, measuredAngles, labelPoints } from '../utils/polygonBank';
 import { generateDijkstra, routeLength, layoutProblems, Edge } from '../utils/dijkstraBank';
 import { SEAL9_TOPICS } from '../components/seal9Topics';
-import { TEST_LEVEL_ITEMS, TEST_KINDS, FIND_LEVEL_ITEMS, FIND_KINDS, TestKind, FindKind, Tri as SimTri, SFig, layoutProblems as simLayoutProblems } from '../utils/similarBank';
+import { TEST_LEVEL_ITEMS, TEST_KINDS, TEST_GROUPS, simTestsDeck, FIND_LEVEL_ITEMS, FIND_KINDS, TestKind, FindKind, Tri as SimTri, SFig, layoutProblems as simLayoutProblems } from '../utils/similarBank';
 import { ANGLE_LEVEL_ITEMS, ANGLE_TYPES, arcRadius, layoutProblems as anglesLayoutProblems, Fig as AngleFig, Seg as AngleSeg } from '../utils/angleBank';
 import { CHORD_LEVEL_ITEMS, CHORD_TYPES, CIRCLE_LEVEL_ITEMS, CIRCLE_TYPES, CArc, CFig, layoutProblems as circLayoutProblems, arcRadius as circArcRadius } from '../utils/circleBank';
 
@@ -204,7 +204,7 @@ function checkQuestion(q: TPQuestion, tag: string) {
     if (p.kind === 'number') {
       // a plain slip: not a misconception and not the start of one
       let wrongVal = exactNumber(p) ? '1' : String(Number(p.answer) + 1);
-      const clash = (v: string) => [...spellings(p), ...(p.slips || []).map(x => x.value)].some(r => r.startsWith(v) || (exactNumber(p) && v.startsWith(r)));
+      const clash = (v: string) => [...spellings(p), ...(p.unsimplified || []), ...(p.slips || []).map(x => x.value)].some(r => r.startsWith(v) || (exactNumber(p) && v.startsWith(r)));
       while (clash(wrongVal)) wrongVal = String(Number(wrongVal) + 1);
       let st = base;
       for (let m = 0; m < 3; m++) for (const k of wrongVal.split('')) { const r = press(st, q, k); st = r.state; if (r.event !== 'typed') break; }
@@ -628,14 +628,48 @@ const simCount: Record<string, number> = {};
 const simTests = SEAL9_TOPICS.simtests, simFind = SEAL9_TOPICS.simfind;
 for (const level of [1, 2, 3] as const) {
   for (let seed = 1; seed <= NS; seed++) {
-    const q = simTests.generate(level, seed * 17 + level);
+    // every kind at every level, as well as the random pick
+    const lvKinds = [...new Set(TEST_LEVEL_ITEMS[level])];
+    const q = simTests.generate(level, seed * 17 + level, seed % 2 ? lvKinds[(seed >> 1) % lvKinds.length] : undefined);
     const kind: TestKind = q.meta.kind;
     const tag = `simtests L${level} ${kind} seed ${seed}`;
     simCount[`tests L${level} ${kind}`] = (simCount[`tests L${level} ${kind}`] || 0) + 1;
     ok(TEST_LEVEL_ITEMS[level].includes(kind), `${tag}: kind not in this level`);
     checkQuestion(q, tag);
     const p = q.parts[0] as ChoicePart;
-    ok(q.parts.length === 1 && p.kind === 'choice', `${tag}: should be one choice`);
+    ok(p.kind === 'choice', `${tag}: the first part should be the test`);
+    ok(q.parts.length === (level === 3 && p.answer !== 'NS' ? 4 : 1), `${tag}: ${q.parts.length} parts`);
+    if (level === 3) {
+      // the corners are named; each row maps a left corner to the right corner with the same angle
+      const [ta, tb]: SimTri[] = q.meta.tris;
+      ok(!!ta.names && !!tb.names && new Set([...ta.names!, ...tb.names!]).size === 6, `${tag}: corner names ${ta.names} ${tb.names}`);
+      const L1 = ta.names!.slice().sort(), L2 = tb.names!.slice().sort();
+      ok(!L1.every((a, j) => tb.names![ta.names!.indexOf(a)] === L2[j]), `${tag}: the corners match in letter order`);
+      const rows = q.parts.slice(1) as _LP[];
+      rows.forEach((r, j) => {
+        ok(r.kind === 'letter' && r.label === `${L1[j]} ↦`, `${tag}: row ${j} is "${r.label}"`);
+        const ia = ta.names!.indexOf(L1[j]), ib = tb.names!.indexOf(r.answer);
+        ok(Math.abs(angAt(ta.V as SP[], ia) - angAt(tb.V as SP[], ib)) < 0.01, `${tag}: ${L1[j]} ↦ ${r.answer} but the angles are ${angAt(ta.V as SP[], ia).toFixed(1)} and ${angAt(tb.V as SP[], ib).toFixed(1)}`);
+        // letters already used can't be typed; the rest can
+        const used = rows.slice(0, j).map(x => x.answer);
+        ok(r.allowed.slice().sort().join() === L2.filter(l => !used.includes(l)).join(), `${tag}: row ${j} allows ${r.allowed}`);
+        for (const u of used) ok(press(advanceTo(q, j + 1), q, u).event === 'reject', `${tag}: row ${j}: used letter ${u} not rejected`);
+        // matching by letter order is a named misconception
+        if (L2[j] !== r.answer && !used.includes(L2[j])) ok((r.slips || []).some(s => s.value === L2[j] && s.code === 'map-order'), `${tag}: row ${j}: no letter-order slip`);
+        for (const s of r.slips || []) ok(!!simTests.slipLabels[s.code], `${tag}: no name for ${s.code}`);
+        // 3 misses reveal the corner, and it can then be typed
+        const wrongL = r.allowed.find(l => l !== r.answer);
+        if (wrongL) {
+          let st = advanceTo(q, j + 1);
+          for (let m = 0; m < 3; m++) st = press(st, q, wrongL).state;
+          ok(st.misses === 3 && st.reveal === r.answer && st.cur === j + 1, `${tag}: row ${j}: no reveal`);
+          const x = press(st, q, r.answer);
+          ok(x.event === (j === rows.length - 1 ? 'solved' : 'part'), `${tag}: row ${j}: revealed letter gave ${x.event}`);
+        }
+      });
+      // tapping a corner types it
+      ok((q.svg!.match(/class="cb-letter"/g) || []).length === 6, `${tag}: corners can't be tapped`);
+    }
     ok(p.options.map(o => o.value).join() === (level === 3 ? 'SSS,SAS,AAA,RHS,NS' : 'SSS,SAS,AAA,RHS'), `${tag}: options ${p.options.map(o => o.value)}`);
     ok((p.traps || []).map(t => t.key).join() === 'aas,asa', `${tag}: AAS and ASA are not traps`);
     for (const s of [...(p.slips || []), ...(p.traps || []).map(t => t.slip)]) ok(!!simTests.slipLabels[s.code], `${tag}: no "Things to watch" name for ${s.code}`);
@@ -658,7 +692,15 @@ for (const level of [1, 2, 3] as const) {
       ok(gap < 0.01, `${tag}: answer ${p.answer}, but the shapes differ by ${gap.toFixed(2)}°`);
     }
     // the right-angle mark only where it belongs; no right angles hiding in the other kinds
-    if (!['SAS-right', 'RHS', 'NS-rhs'].includes(kind)) for (const t of [t1, t2]) ok(sortedAngles(t.V as SP[]).every(a => Math.abs(a - 90) > 4), `${tag}: an unmarked right angle`);
+    // a right angle is always RHS or AAA (or Not similar), never SAS; AAA with a right angle gives no sides
+    if (t1.right !== null || t2.right !== null) {
+      ok(['RHS', 'AAA', 'NS'].includes(p.answer), `${tag}: right angle, but the answer is ${p.answer}`);
+      if (p.answer === 'AAA') ok([t1, t2].every(t => t.right !== null && t.side.every(v => v === null)), `${tag}: AAA with a right angle should show no sides`);
+      if (p.answer === 'RHS') ok([t1, t2].every(t => t.right !== null && t.side[(t.right! + 1) % 3] !== null), `${tag}: RHS without the hypotenuse`);
+    }
+    // a written angle is never close to 90° (that would look like a right angle that is not marked)
+    for (const t of [t1, t2]) for (const a of t.angle) if (a) ok(Math.abs(Number(a.replace('°', '')) - 90) >= 10, `${tag}: angle ${a} is close to a right angle`);
+    if (!['AAA-right', 'RHS', 'NS-rhs'].includes(kind)) for (const t of [t1, t2]) ok(sortedAngles(t.V as SP[]).every(a => Math.abs(a - 90) > 4), `${tag}: an unmarked right angle`);
     const fig: SFig = q.meta.fig;
     const lp = simLayoutProblems(fig);
     ok(lp.length === 0, `${tag}: ${lp[0]}`);
@@ -677,8 +719,27 @@ for (const level of [1, 2, 3] as const) {
     const parts = q.parts as NumberPart[];
     const byLabel = (l: string) => parts.find(x => x.label === l);
     const sf = parts[0];
-    ok(sf.label === 'scale factor =', `${tag}: the first part should be the scale factor`);
     const k = numValue(sf.answer);
+    // the label says which way round: from the first triangle in the statement to the second
+    const stmt = q.prompt.match(/(△[A-Z]{3}) ∼ (△[A-Z]{3})/);
+    ok(!!stmt && sf.label === `scale factor from ${stmt[1]} to ${stmt[2]} =`, `${tag}: scale factor label "${sf.label}" for "${q.prompt}"`);
+    // a ratio typed as written in the diagram (e.g. 10/4) turns green, then must be simplified
+    const gcdT = (a: number, b: number): number => (b ? gcdT(b, a % b) : a);
+    for (const f of sf.forms || []) if (f.includes('/')) { const [a, b] = f.split('/').map(Number); ok(gcdT(a, b) === 1, `${tag}: ${f} is accepted but not simplified`); }
+    for (const u of sf.unsimplified || []) {
+      const [a, b] = u.split('/').map(Number);
+      ok(gcdT(a, b) > 1 && rel(a / b, k) < 1e-9, `${tag}: unsimplified ${u} is not the scale factor unsimplified`);
+      let st = createTyping(), last = '';
+      for (const ch of u) { const r = press(st, q, ch); last = r.event; st = r.state; }
+      ok(last === 'held' && st.held === u && st.cur === 0 && st.buf === '', `${tag}: typing ${u} gave ${last}`);
+      const st0 = st;
+      for (const ch of u) { const r = press(st, q, ch); last = r.event; st = r.state; if (r.event !== 'typed') break; }
+      ok(last === 'wrong' && st.cur === 0 && st.held === u, `${tag}: ${u} accepted again as the simplified answer (${last})`);
+      st = st0;
+      for (const ch of sf.answer) { const r = press(st, q, ch); last = r.event; st = r.state; }
+      ok(last === 'part' && st.cur === 1 && !st.held, `${tag}: simplified ${sf.answer} after ${u} gave ${last}`);
+    }
+    if (level > 1) for (const sl2 of sf.slips || []) ok(!(sf.unsimplified || []).includes(sl2.value), `${tag}: ${sl2.value} is both a slip and right`);
     ok(rel(k, q.meta.scale) < 1e-9, `${tag}: scale factor ${sf.answer} is not ${q.meta.scale}`);
     for (const x of parts) {
       ok(!!simFind.slipLabels[x.code || ''], `${tag}: no name for ${x.code}`);
@@ -758,6 +819,42 @@ for (const level of [1, 2, 3] as const) {
 }
 for (const t of TEST_KINDS) ok([1, 2, 3].some(l => TEST_LEVEL_ITEMS[l as 1 | 2 | 3].includes(t)), `similarity kind ${t} is in no level`);
 for (const t of FIND_KINDS) ok([1, 2, 3].some(l => FIND_LEVEL_ITEMS[l as 1 | 2 | 3].includes(t)), `find x kind ${t} is in no level`);
+// each round's plan: every answer comes up, the answers share the round evenly, and the
+// same answer never comes up 3 times in a row (also across the join between two plans)
+for (const level of [1, 2, 3] as const) {
+  const n = simTests.levels[level].roundLength;
+  const groups = TEST_GROUPS[level], answers = Object.keys(groups);
+  for (let seed = 1; seed <= 400; seed++) {
+    let prev: string[] = [];
+    let all: string[] = [];
+    for (let r = 0; r < 3; r++) {
+      const d = simTestsDeck(level, n, prev, seed * 31 + r);
+      const tag = `simtests deck L${level} seed ${seed} part ${r}`;
+      ok(d.kinds.length === n && d.answers.length === n, `${tag}: ${d.kinds.length} questions`);
+      const c = answers.map(a => d.answers.filter(x => x === a).length);
+      ok(Math.min(...c) >= 1 && Math.max(...c) - Math.min(...c) <= 1, `${tag}: counts ${c}`);
+      d.kinds.forEach((k, j) => ok(groups[d.answers[j]].includes(k as TestKind), `${tag}: ${k} is not a ${d.answers[j]} question`));
+      all = [...all, ...d.answers];
+      prev = all.slice(-2);
+    }
+    for (let j = 2; j < all.length; j++) ok(!(all[j] === all[j - 1] && all[j] === all[j - 2]), `simtests deck L${level} seed ${seed}: ${all[j]} 3 times in a row at ${j}`);
+  }
+  // the kinds within an answer are spread out over a round (e.g. both SAS kinds come up),
+  // and over many rounds every kind comes up
+  for (const a of answers) if (groups[a].length > 1) {
+    let spread = 0;
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 100; seed++) {
+      const d = simTestsDeck(level, n, [], seed);
+      const mine = d.kinds.filter((_, j) => d.answers[j] === a);
+      mine.forEach(k => seen.add(k));
+      if (new Set(mine).size === Math.min(mine.length, new Set(groups[a]).size)) spread++;
+    }
+    ok(spread === 100, `simtests deck L${level}: the ${a} kinds were spread in only ${spread} of 100 rounds`);
+    ok(groups[a].every(k => seen.has(k)), `simtests deck L${level}: some ${a} kinds never came up`);
+  }
+}
+
 // typed AAS mid-way does not fill in AAA too early (the early-stop rule)
 {
   const q = simTests.generate(1, 5);
