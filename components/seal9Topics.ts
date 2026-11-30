@@ -118,28 +118,29 @@ export const SEAL9_TOPICS: Record<string, TopicDef> = {
     },
   },
   simtests: {
-    title: 'Similarity Tests', blurb: 'Choose SSS, SAS, AAA or RHS', icon: '∼', color: 'bg-violet-500',
+    title: 'Similarity Tests', blurb: 'Choose SSS, SAS, AAA or RHS', icon: '|||', color: 'bg-violet-500',
     noun: 'Problem', countSteps: false,
     generate: (level, seed, kind) => generateSimTests(level, seed, kind as TestKind | undefined),
     deck: (level, n, prev) => simTestsDeck(level, n, prev),
     levels: {
       1: {
-        name: 'Sides or angles', summary: 'Three pairs of sides (SSS) or two pairs of angles (AAA).', roundLength: 20,
+        name: 'All four tests', summary: 'SSS, SAS, AAA and RHS. The two triangles face the same way, so matching sides are easy to spot.', roundLength: 20,
         skills: [
-          { title: 'SSS', text: 'All three pairs of matching sides are in the same ratio. Match shortest with shortest, then compare the ratios.' },
-          { title: 'AAA', text: 'The matching angles are equal. Two pairs are enough, because the third pair is then equal too.' },
-          { title: 'A mix every round', text: 'Every round has both tests, about half each, and the same test never comes up three times in a row.' },
+          { title: 'SSS', text: 'All pairs of corresponding sides are in the same ratio. Match shortest with shortest, then compare the ratios.' },
+          { title: 'SAS', text: 'Two pairs of corresponding sides are in the same ratio, and the included angles (the angles between them) are equal.' },
+          { title: 'AAA', text: 'Corresponding angles are equal. Two pairs are enough, because the third pair is then equal too.' },
+          { title: 'RHS', text: 'Both triangles are right-angled, and the hypotenuses and another pair of corresponding sides are in the same ratio.' },
+          { title: 'Right angles', text: 'A right angle with the hypotenuse and another side given is RHS. A right angle with another angle given (and no sides) is AAA.' },
+          { title: 'A mix every round', text: 'All four tests come up about equally often, and the same test never comes up three times in a row.' },
           { title: 'How to answer', text: 'Type the first letters (ss for SSS, aaa for AAA), click the test, or press Tab then Enter.' },
         ],
       },
       2: {
-        name: 'All four tests', summary: 'SSS, SAS, AAA and RHS, with the triangles turned and flipped. Every test comes up each round.', roundLength: 20,
+        name: 'Turned and flipped', summary: 'The same four tests, with the second triangle turned or flipped over, and sometimes a third angle to find.', roundLength: 20,
         skills: [
-          { title: 'Every test, every round', text: 'All four tests come up about equally often, and the same test never comes up three times in a row.' },
-          { title: 'SAS', text: 'Two pairs of matching sides are in the same ratio, and the angles between them are equal.' },
-          { title: 'RHS', text: 'Both triangles are right-angled, and the hypotenuses and one other pair of sides are in the same ratio.' },
-          { title: 'Right angles', text: 'A right angle with the hypotenuse and another side given is RHS. A right angle with another angle given (and no sides) is AAA.' },
+          { title: 'Turned and flipped', text: 'The second triangle may be turned or reflected, and the smaller one is not always on the left. Match sides by their lengths, not by where they sit.' },
           { title: 'Different angles marked', text: 'Find the third angle of each triangle, then compare all three.' },
+          { title: 'Every test, every round', text: 'All four tests come up about equally often, and the same test never comes up three times in a row.' },
         ],
       },
       3: {
@@ -175,7 +176,7 @@ export const SEAL9_TOPICS: Record<string, TopicDef> = {
       1: {
         name: 'Whole scale factors', summary: 'Scale factors 2, 3 and 4. Find the scale factor, then multiply.', roundLength: 10,
         skills: [
-          { title: 'Scale factor', text: 'The question says which way round: "scale factor from △ABC to △DEF" means divide a side of △DEF by the matching side of △ABC.' },
+          { title: 'Scale factor', text: 'The question says which way round: "scale factor from ΔABC to ΔDEF" means divide a side of ΔDEF by the matching side of ΔABC.' },
           { title: 'Simplify', text: 'Typing the two lengths as a fraction, like 10/5, turns green. Then type it simplified, like 2.' },
           { title: 'Find x', text: 'x is on the second triangle, so multiply the matching side of the first triangle by the scale factor.' },
           { title: 'How to type it', text: 'Type the number only. It is checked as soon as it is complete.' },
@@ -186,14 +187,14 @@ export const SEAL9_TOPICS: Record<string, TopicDef> = {
         skills: [
           { title: 'Decimal or fraction', text: 'Type 1.5 or 3/2: both are right. Use / for a fraction.' },
           { title: 'Divide', text: 'y is on the first triangle, so divide the matching side of the second triangle by the scale factor.' },
-          { title: 'Crossed triangles', text: 'AB ∥ DE gives two triangles meeting at C, so △ABC ∼ △EDC. The scale factor from △ABC to △EDC is ED ÷ AB.' },
+          { title: 'Crossed triangles', text: 'AB ∥ DE gives two triangles meeting at C, so ΔABC ||| ΔEDC. The scale factor from ΔABC to ΔEDC is ED ÷ AB.' },
         ],
       },
       3: {
         name: 'Fractions and nested triangles', summary: 'Scale factors like ⅓, ⅔, ¾ and 4/3, and one triangle inside another.', roundLength: 10,
         skills: [
           { title: 'Fractions', text: 'Type the fraction with /, for example 2/3. The scale factor is less than 1 when the second triangle is smaller.' },
-          { title: 'Nested triangles', text: 'DE ∥ BC, so △ADE ∼ △ABC. Use the whole side AB = AD + DB, not DB.' },
+          { title: 'Nested triangles', text: 'DE ∥ BC, so ΔADE ||| ΔABC. Use the whole side AB = AD + DB, not DB.' },
           { title: 'Finding a part', text: 'To find DB, find AB first, then take away AD.' },
         ],
       },
@@ -225,7 +226,7 @@ export const SEAL9_TOPICS: Record<string, TopicDef> = {
         name: 'Find d', summary: 'Halve the chord, then use Pythagoras to find the distance from the centre.', roundLength: 10,
         skills: [
           { title: 'AM first', text: 'M is the midpoint of AB, so AM = AB ÷ 2.' },
-          { title: 'Pythagoras', text: 'In △OAM the radius OA is the longest side, so d² = r² − AM². Subtract the squares, then take the square root.' },
+          { title: 'Pythagoras', text: 'In ΔOAM the radius OA is the longest side, so d² = r² − AM². Subtract the squares, then take the square root.' },
           { title: 'Friendly numbers', text: 'The sides are triples like 3, 4, 5 and 5, 12, 13, so every answer is a whole number.' },
         ],
       },
@@ -247,7 +248,7 @@ export const SEAL9_TOPICS: Record<string, TopicDef> = {
       'added-lengths': 'Adding the lengths, not the squares',
       'no-root': 'Forgetting the square root',
       'stopped-am': 'Stopping at AM instead of the whole chord',
-      'chord-half': 'Halving and doubling', pythagoras: 'Pythagoras in △OAM',
+      'chord-half': 'Halving and doubling', pythagoras: 'Pythagoras in ΔOAM',
     },
   },
   circles: {

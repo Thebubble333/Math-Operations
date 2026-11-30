@@ -19,7 +19,7 @@ export const SEAL9_ALTS: Alt[] = [
         { label: 'Proofs', icon: '≡', color: 'bg-fuchsia-500', route: '/9seal/congruence/proofs', blurb: 'Pairs, reasons and the test', art: 'proofs' },
       ] },
       { title: 'Similar Triangles', buttons: [
-        { label: 'Similarity Tests', icon: '∼', color: 'bg-violet-500', route: '/9seal/skill/simtests', blurb: 'Choose SSS, SAS, AAA or RHS', art: 'simtests' },
+        { label: 'Similarity Tests', icon: '|||', color: 'bg-violet-500', route: '/9seal/skill/simtests', blurb: 'Choose SSS, SAS, AAA or RHS', art: 'simtests' },
         { label: 'Similar Triangles: Find x', icon: '×k', color: 'bg-purple-500', route: '/9seal/skill/simfind', blurb: 'Scale factors and unknown lengths', art: 'simfind' },
       ] },
       { title: 'Circles', buttons: [

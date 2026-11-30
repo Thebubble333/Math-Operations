@@ -53,7 +53,7 @@ export const CONGRUENCE_MODES: Record<string, ModeDef> = {
         name: 'Read the statement', summary: 'Mappings from a congruence statement, and from easy diagrams.',
         items: [{ type: 'map-from-statement' }, { type: 'map-pair' }, { type: 'statement-from-map' }],
         skills: [
-          { title: 'Letters in order', text: 'In △ABC ≡ △XYZ the letters match by position: A ↦ X, B ↦ Y, C ↦ Z.' },
+          { title: 'Letters in order', text: 'In ΔABC ≡ ΔXYZ the letters match by position: A ↦ X, B ↦ Y, C ↦ Z.' },
           { title: 'Mapping from markings', text: 'Find the corner where the same markings meet in both triangles. The second triangle is only turned, never flipped.' },
           { title: 'How to type it', text: 'Type one letter for each corner, top to bottom. It is checked as soon as the third letter is in.' },
         ],
@@ -63,7 +63,7 @@ export const CONGRUENCE_MODES: Record<string, ModeDef> = {
         items: [{ type: 'map-pair' }, { type: 'map-pair' }, { type: 'statement-from-diagram' }, { type: 'map-fix', opts: { shared: false } }],
         skills: [
           { title: 'Flipped triangles', text: 'The second triangle can be flipped over. The answer is never just alphabetical order.' },
-          { title: 'Write the statement', text: 'Complete △ABC ≡ △___ with the letters in matching order.' },
+          { title: 'Write the statement', text: 'Complete ΔABC ≡ Δ___ with the letters in matching order.' },
           { title: 'Fix a mapping', text: 'Someone else has written a mapping. Type the correct one (the same letters if it was already right).' },
         ],
       },
