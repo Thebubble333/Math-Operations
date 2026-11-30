@@ -302,7 +302,7 @@ export type TestKind = 'SSS' | 'SAS' | 'AAA' | 'AAA-third' | 'AAA-right' | 'RHS'
 /** For each level, the answers that come up and the kinds of question behind each one.
  * Each round shares its questions evenly between the answers (see spreadDeck). */
 export const TEST_GROUPS: Record<1 | 2 | 3, Record<string, TestKind[]>> = {
-  1: { SSS: ['SSS'], AAA: ['AAA'] },
+  1: { SSS: ['SSS'], SAS: ['SAS'], AAA: ['AAA', 'AAA-right'], RHS: ['RHS'] },
   2: { SSS: ['SSS'], SAS: ['SAS'], AAA: ['AAA', 'AAA-third', 'AAA-right'], RHS: ['RHS'] },
   3: { SSS: ['SSS'], SAS: ['SAS'], AAA: ['AAA-third', 'AAA-right', 'AAA'], RHS: ['RHS'], NS: ['NS-sss', 'NS-sas', 'NS-aaa', 'NS-rhs'] },
 };
@@ -418,7 +418,7 @@ function buildTest(kind: TestKind, level: number, rng: () => number): { t1: Tri;
     if (Math.abs(b - c) < 10) return null;               // not close to 45°, so the corners are easy to tell apart
     const V1 = fromAngles(90, b);
     const t1: Tri = { V: V1, side: none(), angle: [null, deg(b), null], right: 0 };
-    const showC = rng() < 0.5;
+    const showC = level > 1 && rng() < 0.5;             // level 1: the same angle is marked in both
     return { t1, t2: { V: V1.map(v => [v[0] * k, v[1] * k] as P), side: none(), angle: [null, showC ? null : deg(b), showC ? deg(c) : null], right: 0 }, k };
   }
   if (kind === 'AAA' || kind === 'AAA-third' || kind === 'NS-aaa') {
@@ -591,18 +591,18 @@ function findPair(level: number, rng: () => number): TPQuestion | null {
   const t2: Tri = { V: V1.map(v => [v[0] * kv, v[1] * kv] as P), side: side2, angle: [null, null, null], right: null, names: n2, unknown: unk2 };
   const swap = level > 1 && rng() < 0.3;
   const { fig, tris } = swap ? drawPair(t2, t1, 1 / kv, rng, level > 1) : drawPair(t1, t2, kv, rng, level > 1);
-  const T1 = `△${n1.join('')}`, T2 = `△${n2.join('')}`;
+  const T1 = `Δ${n1.join('')}`, T2 = `Δ${n2.join('')}`;
   const diff = img[jk] - s[jk];
   const parts: NumberPart[] = [sfPart(k, s[jk], img[jk], sideName(n1, jk), sideName(n2, jk), level, T1, T2)];
   if (wantX) parts.push(timesPart('x =', s[jx], kv, diff, T2));
   if (wantY) parts.push(dividePart('y =', img[jy], kv, diff, T1));
   return {
-    prompt: `${T1} ∼ ${T2}. ${parts3(wantX, wantY)}`, parts, svg: drawSFig(fig), figureLabel: 'two similar triangles',
+    prompt: `${T1} ||| ${T2}. ${parts3(wantX, wantY)}`, parts, svg: drawSFig(fig), figureLabel: 'two similar triangles',
     meta: { fig, tris, scale: kv, orig: tris[swap ? 1 : 0], image: tris[swap ? 0 : 1] },
   };
 }
 
-/** AB ∥ DE, with AE and BD crossing at C: △ABC ∼ △EDC. */
+/** AB ∥ DE, with AE and BD crossing at C: ΔABC ||| ΔEDC. */
 function findCross(level: number, rng: () => number): TPQuestion | null {
   // up to 2.5 times, so the small triangle has room for its arrow and labels
   const k = pick(rng, FIND_SCALES[level].filter(f => f[0] !== f[1] && Math.max(f[0] / f[1], f[1] / f[0]) <= 2.5)), kv = k[0] / k[1];
@@ -632,10 +632,10 @@ function findCross(level: number, rng: () => number): TPQuestion | null {
   const bb = bbox(figPoints(f));
   const sc = Math.min(300 / (bb.x1 - bb.x0), 230 / (bb.y1 - bb.y0));
   f = mapFig(f, p => [(p[0] - bb.x0) * sc, (p[1] - bb.y0) * sc]);
-  const parts: NumberPart[] = [sfPart(k, ab, ed, 'AB', 'ED', level, '△ABC', '△EDC'), timesPart('x =', ac, kv, ed - ab, '△EDC')];
-  if (wantY) parts.push(dividePart('y =', dc, kv, ed - ab, '△ABC'));
+  const parts: NumberPart[] = [sfPart(k, ab, ed, 'AB', 'ED', level, 'ΔABC', 'ΔEDC'), timesPart('x =', ac, kv, ed - ab, 'ΔEDC')];
+  if (wantY) parts.push(dividePart('y =', dc, kv, ed - ab, 'ΔABC'));
   return {
-    prompt: `AB ∥ DE, so △ABC ∼ △EDC. ${parts3(true, wantY)}`, parts, svg: drawSFig(f), figureLabel: 'two triangles crossing at C',
+    prompt: `AB ∥ DE, so ΔABC ||| ΔEDC. ${parts3(true, wantY)}`, parts, svg: drawSFig(f), figureLabel: 'two triangles crossing at C',
     meta: { fig: f, scale: kv, points: mapPoints(pts, m, bb, sc), lengths: { AB: ab, ED: ed, AC: ac, EC: ec, BC: bc, DC: dc } },
   };
 }
@@ -646,14 +646,14 @@ function mapPoints(pts: Record<string, P>, m: (p: P) => P, bb: { x0: number; y0:
 }
 
 const NESTED_SCALES: Fr[] = [[3, 2], [4, 3], [5, 2], [2, 1], [3, 1], [5, 4]];
-/** DE ∥ BC with D on AB and E on AC: △ADE ∼ △ABC. Use the whole side AB = AD + DB. */
+/** DE ∥ BC with D on AB and E on AC: ΔADE ||| ΔABC. Use the whole side AB = AD + DB. */
 function findNested(level: number, rng: () => number, partSide: boolean): TPQuestion | null {
   const ad = randInt(rng, 2, 8), db = randInt(rng, 1, 8);
   const ab = ad + db;
   const big: Fr = reduce([ab, ad]);                  // small → large
   // friendly scale factors only (both ways round): 3/2, 4/3, 5/2, 2, 3, 5/4
   if (!NESTED_SCALES.some(f => f[0] === big[0] && f[1] === big[1])) return null;
-  const reverse = !partSide && rng() < 0.4;          // △ABC ∼ △ADE: the image is the smaller one
+  const reverse = !partSide && rng() < 0.4;          // ΔABC ||| ΔADE: the image is the smaller one
   const k: Fr = reverse ? [big[1], big[0]] : big, kv = k[0] / k[1];
   const de = big[1] * randInt(rng, 1, Math.max(1, Math.floor(12 / big[1])));
   const bc = de * big[0] / big[1];
@@ -681,30 +681,30 @@ function findNested(level: number, rng: () => number, partSide: boolean): TPQues
     const s = spell(k, reverse ? [ad, ab] : [ab, ad]);
     const upside: Fr = [k[1], k[0]];
     const partK: Fr = reverse ? reduce([ad, db]) : reduce([db, ad]);
-    const sf = numPart(reverse ? sfLabel('△ABC', '△ADE') : sfLabel('△ADE', '△ABC'), s.answer, 'sf', [
+    const sf = numPart(reverse ? sfLabel('ΔABC', 'ΔADE') : sfLabel('ΔADE', 'ΔABC'), s.answer, 'sf', [
       ...fracSlips(partK, undefined, 'part-side', partMsg),
-      ...fracSlips(upside, undefined, 'sf-upside-down', `Upside down. ${reverse ? 'From △ABC to △ADE is AD ÷ AB' : 'From △ADE to △ABC is AB ÷ AD'}.`),
+      ...fracSlips(upside, undefined, 'sf-upside-down', `Upside down. ${reverse ? 'From ΔABC to ΔADE is AD ÷ AB' : 'From ΔADE to ΔABC is AB ÷ AD'}.`),
     ], s.forms, SF_ASK, s.unsimplified);
     const pv = partK[0] / partK[1];
     const known = xOnBig ? de : bc, ans = known * kv;
     const x = numPart('x =', fmt(ans), 'times', [
       nice(known * pv) && sl(known * pv, 'part-side', partMsg),
-      nice(known / kv) && sl(known / kv, 'divide-not-times', `x is on ${reverse ? '△ADE' : '△ABC'}: multiply by the scale factor.`),
+      nice(known / kv) && sl(known / kv, 'divide-not-times', `x is on ${reverse ? 'ΔADE' : 'ΔABC'}: multiply by the scale factor.`),
     ]);
     parts = [sf, x];
-    prompt = `DE ∥ BC, so ${reverse ? '△ABC ∼ △ADE' : '△ADE ∼ △ABC'}. Find the scale factor, then x.`;
+    prompt = `DE ∥ BC, so ${reverse ? 'ΔABC ||| ΔADE' : 'ΔADE ||| ΔABC'}. Find the scale factor, then x.`;
   } else {
     // AD, DE and BC given; find AB, then x = DB
     f.sides.push({ a: A, b: D, text: fmt(ad), away: cen }, { a: D, b: B, text: 'x', unknown: true, away: cen });
     f.sides.push({ a: D, b: E, text: fmt(de), away: A, clear: 8 }, { a: B, b: C, text: fmt(bc), away: A, clear: 8 });
     const s = spell(k, [bc, de]);
-    const sf = numPart(sfLabel('△ADE', '△ABC'), s.answer, 'sf', fracSlips([k[1], k[0]], [de, bc], 'sf-upside-down', 'Upside down. From △ADE to △ABC is BC ÷ DE.'), s.forms, SF_ASK, s.unsimplified);
+    const sf = numPart(sfLabel('ΔADE', 'ΔABC'), s.answer, 'sf', fracSlips([k[1], k[0]], [de, bc], 'sf-upside-down', 'Upside down. From ΔADE to ΔABC is BC ÷ DE.'), s.forms, SF_ASK, s.unsimplified);
     const abPart = numPart('AB =', fmt(ab), 'times', [
-      nice(ad / kv) && sl(ad / kv, 'divide-not-times', 'AB is on △ABC: multiply AD by the scale factor.'),
+      nice(ad / kv) && sl(ad / kv, 'divide-not-times', 'AB is on ΔABC: multiply AD by the scale factor.'),
     ]);
     const x = numPart('x =', fmt(db), 'subtract', [sl(ab, 'whole-not-part', 'That is all of AB. x is only DB = AB − AD.')]);
     parts = [sf, abPart, x];
-    prompt = 'DE ∥ BC, so △ADE ∼ △ABC. Find the scale factor, then AB, then x.';
+    prompt = 'DE ∥ BC, so ΔADE ||| ΔABC. Find the scale factor, then AB, then x.';
   }
   const rot = randInt(rng, -20, 20), mir = rng() < 0.5;
   const m = turnMap(rot, mir);

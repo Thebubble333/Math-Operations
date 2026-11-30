@@ -692,6 +692,16 @@ for (const level of [1, 2, 3] as const) {
       ok(gap < 0.01, `${tag}: answer ${p.answer}, but the shapes differ by ${gap.toFixed(2)}°`);
     }
     // the right-angle mark only where it belongs; no right angles hiding in the other kinds
+    // level 1: the second triangle is never flipped, and turned by only a few degrees
+    {
+      const cross = (V: SP[]) => (V[1][0] - V[0][0]) * (V[2][1] - V[0][1]) - (V[1][1] - V[0][1]) * (V[2][0] - V[0][0]);
+      const dir = (V: SP[]) => Math.atan2(V[1][1] - V[0][1], V[1][0] - V[0][0]) * 180 / Math.PI;
+      const flipped = Math.sign(cross(t1.V as SP[])) !== Math.sign(cross(t2.V as SP[]));
+      const turn = Math.abs(((dir(t2.V as SP[]) - dir(t1.V as SP[])) % 360 + 540) % 360 - 180);
+      if (level === 1) ok(!flipped && turn < 10, `${tag}: level 1 pair is ${flipped ? 'flipped' : `turned ${turn.toFixed(0)}°`}`);
+      if (level === 1 && kind === 'AAA-right') ok(t1.angle.join() === t2.angle.join(), `${tag}: level 1 AAA should mark the same angles`);
+      simCount[`L${level} ${flipped ? 'flipped' : 'not flipped'}`] = (simCount[`L${level} ${flipped ? 'flipped' : 'not flipped'}`] || 0) + 1;
+    }
     // a right angle is always RHS or AAA (or Not similar), never SAS; AAA with a right angle gives no sides
     if (t1.right !== null || t2.right !== null) {
       ok(['RHS', 'AAA', 'NS'].includes(p.answer), `${tag}: right angle, but the answer is ${p.answer}`);
@@ -721,7 +731,7 @@ for (const level of [1, 2, 3] as const) {
     const sf = parts[0];
     const k = numValue(sf.answer);
     // the label says which way round: from the first triangle in the statement to the second
-    const stmt = q.prompt.match(/(△[A-Z]{3}) ∼ (△[A-Z]{3})/);
+    const stmt = q.prompt.match(/(Δ[A-Z]{3}) \|\|\| (Δ[A-Z]{3})/);
     ok(!!stmt && sf.label === `scale factor from ${stmt[1]} to ${stmt[2]} =`, `${tag}: scale factor label "${sf.label}" for "${q.prompt}"`);
     // a ratio typed as written in the diagram (e.g. 10/4) turns green, then must be simplified
     const gcdT = (a: number, b: number): number => (b ? gcdT(b, a % b) : a);
@@ -759,7 +769,7 @@ for (const level of [1, 2, 3] as const) {
     ok(lp.length === 0, `${tag}: ${lp[0]}`);
     if (kind === 'pair') {
       const orig: SimTri = q.meta.orig, img: SimTri = q.meta.image;
-      ok(q.prompt.startsWith(`△${orig.names!.join('')} ∼ △${img.names!.join('')}.`), `${tag}: statement does not name the original first`);
+      ok(q.prompt.startsWith(`Δ${orig.names!.join('')} ||| Δ${img.names!.join('')}.`), `${tag}: statement does not name the original first`);
       // matching corners have equal angles, so the statement is true
       for (let i = 0; i < 3; i++) ok(Math.abs(angAt(orig.V as SP[], i) - angAt(img.V as SP[], i)) < 1e-6, `${tag}: corner ${orig.names![i]} does not match ${img.names![i]}`);
       const val = (t: SimTri, j: number) => (t.side[j] === null ? null : t.unknown?.[j] ? ansOf(t.side[j]!) : Number(t.side[j]));
@@ -794,13 +804,13 @@ for (const level of [1, 2, 3] as const) {
       if (kind === 'cross') {
         ok(on(pt.C, pt.A, pt.E) && on(pt.C, pt.B, pt.D), `${tag}: C is not where AE and BD cross`);
         ok(rel(dst(pt.E, pt.D) / dst(pt.A, pt.B), k) < 1e-9, `${tag}: ED ÷ AB is not the scale factor`);
-        ok(q.prompt.startsWith('AB ∥ DE, so △ABC ∼ △EDC.'), `${tag}: prompt ${q.prompt}`);
+        ok(q.prompt.startsWith('AB ∥ DE, so ΔABC ||| ΔEDC.'), `${tag}: prompt ${q.prompt}`);
         svgLabelsClear(q.svg!, tag, fig.sides.length + fig.corners.length, 4);
       } else {
         ok(on(pt.D, pt.A, pt.B) && on(pt.E, pt.A, pt.C), `${tag}: D or E is not on the sides`);
         const big = dst(pt.A, pt.B) / dst(pt.A, pt.D);
         ok(rel(k, q.meta.reverse ? 1 / big : big) < 1e-9, `${tag}: scale factor is not AB ÷ AD`);
-        ok(q.prompt.startsWith(q.meta.reverse ? 'DE ∥ BC, so △ABC ∼ △ADE.' : 'DE ∥ BC, so △ADE ∼ △ABC.'), `${tag}: prompt ${q.prompt}`);
+        ok(q.prompt.startsWith(q.meta.reverse ? 'DE ∥ BC, so ΔABC ||| ΔADE.' : 'DE ∥ BC, so ΔADE ||| ΔABC.'), `${tag}: prompt ${q.prompt}`);
         if (kind === 'nested') ok((sf.slips || []).some(s => s.code === 'part-side'), `${tag}: no "used DB" slip`);
         if (kind === 'nested-part') {
           ok(rel(ansOf('AB'), dst(pt.A, pt.B) / unit) < 1e-9, `${tag}: AB = ${ansOf('AB')} is not the drawn AB`);
@@ -819,6 +829,8 @@ for (const level of [1, 2, 3] as const) {
 }
 for (const t of TEST_KINDS) ok([1, 2, 3].some(l => TEST_LEVEL_ITEMS[l as 1 | 2 | 3].includes(t)), `similarity kind ${t} is in no level`);
 for (const t of FIND_KINDS) ok([1, 2, 3].some(l => FIND_LEVEL_ITEMS[l as 1 | 2 | 3].includes(t)), `find x kind ${t} is in no level`);
+// every level has all four tests (and Level 3 also has Not similar)
+for (const level of [1, 2, 3] as const) ok(Object.keys(TEST_GROUPS[level]).sort().join() === (level === 3 ? 'AAA,NS,RHS,SAS,SSS' : 'AAA,RHS,SAS,SSS'), `simtests L${level}: tests ${Object.keys(TEST_GROUPS[level])}`);
 // each round's plan: every answer comes up, the answers share the round evenly, and the
 // same answer never comes up 3 times in a row (also across the join between two plans)
 for (const level of [1, 2, 3] as const) {

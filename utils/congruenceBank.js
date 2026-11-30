@@ -140,7 +140,7 @@ const CongruenceBank = (function (global) {
   function elStr(e) { return e.t === 'side' ? e.p.join('') : '∠' + e.a + e.v + e.c; }
   function elKey(e) { return e.t === 'side' ? 'S:' + e.p.slice().sort().join('') : 'A:' + e.v + ':' + [e.a, e.c].sort().join(''); }
   function mapEl(e, m) { return e.t === 'side' ? side(m[e.p[0]], m[e.p[1]]) : ang(m[e.a], m[e.v], m[e.c]); }
-  const TRI = '△', EQUIV = '≡', MAPSTO = '↦', DEGREE = '°', ANGLE = '∠';
+  const TRI = 'Δ', EQUIV = '≡', MAPSTO = '↦', DEGREE = '°', ANGLE = '∠';
 
   const REASONS = {
     given: 'Given',

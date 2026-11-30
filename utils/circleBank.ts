@@ -1,6 +1,6 @@
 /* Circle questions for 9 SEAL (lessons 2F–2I):
  *   Chords and Pythagoras: chord theorem 3 (OM ⟂ AB halves the chord and the angle at the centre),
- *     then Pythagoras in △OAM with friendly triples.
+ *     then Pythagoras in ΔOAM with friendly triples.
  *   Circle Theorems: theorems 1–4, the tangent facts, two-step questions and algebra.
  *
  * Every diagram is drawn to scale on a circle of radius R pixels centred at O. Points on the
@@ -306,7 +306,7 @@ function findD(rng: () => number): Built {
     }),
     parts: [
       cm('AM =', am, 'chord-half', [slip(2 * am, 'not-halved')], CHORD_ASK),
-      cm('d =', d, 'pythagoras', [slip(r - am, 'minus-lengths'), slip(r * r - am * am, 'no-root')], 'Use Pythagoras in △OAM.'),
+      cm('d =', d, 'pythagoras', [slip(r - am, 'minus-lengths'), slip(r * r - am * am, 'no-root')], 'Use Pythagoras in ΔOAM.'),
     ],
     answers: { d },
   };
@@ -321,7 +321,7 @@ function findChord(rng: () => number): Built {
       rights: [k.right], points: k.points,
     }),
     parts: [
-      cm('AM =', am, 'pythagoras', [slip(r - d, 'minus-lengths'), slip(r * r - d * d, 'no-root')], 'Use Pythagoras in △OAM.'),
+      cm('AM =', am, 'pythagoras', [slip(r - d, 'minus-lengths'), slip(r * r - d * d, 'no-root')], 'Use Pythagoras in ΔOAM.'),
       cm('AB =', 2 * am, 'chord-half', [slip(am, 'stopped-am')], 'Now find the whole chord.'),
     ],
     answers: {},
@@ -338,7 +338,7 @@ function findR(rng: () => number): Built {
     }),
     parts: [
       cm('AM =', am, 'chord-half', [slip(2 * am, 'not-halved')], CHORD_ASK),
-      cm('r =', r, 'pythagoras', [slip(am + d, 'added-lengths'), slip(am * am + d * d, 'no-root')], 'Use Pythagoras in △OAM.'),
+      cm('r =', r, 'pythagoras', [slip(am + d, 'added-lengths'), slip(am * am + d * d, 'no-root')], 'Use Pythagoras in ΔOAM.'),
     ],
     answers: { r },
   };
