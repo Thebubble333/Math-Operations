@@ -81,7 +81,7 @@ const NAMED = new Set([
   'from-same-triangle', 'shared-should-stay', 'shared-should-swap', 'shared-swapped', 'alphabetical',
   'letters-order', 'true-but-not-marked', 'ambiguous-angle', 'same-triangle', 'type-mismatch', 'duplicate',
   'asa', 'ssa', 'aaa', 'already-marked', 'other-test', 'test-order', 'none-wrong', 'not-enough', 'rhs-sas',
-  'not-right-angle', 'not-hypotenuse', 'proves-other',
+  'not-right-angle', 'not-hypotenuse', 'proves-other', 'mapping-order', 'aas-order',
 ]);
 
 // ---------------------------------------------------------------- building
@@ -197,6 +197,11 @@ function fits(tag: Tag, f: any, rv: string | null): boolean {
   if (tag === 'H') return f.leftEl.t === 'side' && !!rv && !f.leftEl.p.includes(rv);
   return f.leftEl.t === 'side';
 }
+/** AAS is written angle, angle, side: the side is opposite the FIRST angle (so it does not touch that corner). */
+function aasOrderOk(test: string, els: any[]): boolean {
+  return test !== 'AAS' || !els[2] || !els[0] || !els[2].p.includes(els[0].v);
+}
+const keyEl = (k: string) => k.startsWith('S:') ? { t: 'side', p: k.slice(2).split('') } : { t: 'angle', v: k.split(':')[1] };
 /** A known pair for every row that keeps the rows already done and proves the chosen test
  *  (the marked pairs first, then anything else that is known). null if the rows done so far can't be finished. */
 export function proofPlan(q: CBQuestion, p: PairsPart): any[] | null {
@@ -205,7 +210,7 @@ export function proofPlan(q: CBQuestion, p: PairsPart): any[] | null {
   for (const src of [marked, pool]) {
     const out: any[] = [], used = new Set<string>();
     const go = (i: number): boolean => {
-      if (i === p.rows.length) return CB.classifyFacts(out.map(f => ({ kind: f.kind, el: f.leftEl }))) === p.test;
+      if (i === p.rows.length) return CB.classifyFacts(out.map(f => ({ kind: f.kind, el: f.leftEl }))) === p.test && aasOrderOk(p.test!, out.map(f => f.leftEl));
       const r = p.rows[i];
       for (const f of src) {
         const k = CB.elKey(f.leftEl);
@@ -299,7 +304,7 @@ function checkTestPart(s: TypingState, q: CBQuestion, p: TestPart): PressResult 
 function checkPairsRow(s: TypingState, q: CBQuestion, p: PairsPart, i: number): PressResult {
   const r = p.rows[i];
   const done = p.order.filter(j => j !== i).map(j => rowResp(p.rows[j], false));
-  const res = CB.checkPairs(q, { pairs: [...done, rowResp(r, false)] });
+  const res = CB.checkPairs(q, { pairs: [...done, rowResp(r, false)], ordered: !!r.tag });
   const rr = res.rows[res.rows.length - 1];
   if (rr.status === 'correct' && r.tag) {
     // the pair is right, but is it the right KIND of pair for this row of the test?
@@ -319,7 +324,7 @@ function checkPairsRow(s: TypingState, q: CBQuestion, p: PairsPart, i: number): 
   }
   const code = rr.code || rr.status;
   // keep the left side when it is a good element and only the match is wrong
-  if (!r.prefilled && code === 'not-matching' && CB.poolHas(q, r.left)) { r.right = ''; r.stage = 'right'; }
+  if (!r.prefilled && (code === 'not-matching' || code === 'mapping-order') && CB.poolHas(q, r.left)) { r.right = ''; r.stage = 'right'; }
   else clearRow(r);
   return wrong(s, q, code, rr.message);
 }
@@ -346,8 +351,16 @@ function finishRow(s: TypingState, q: CBQuestion, p: PairsPart, i: number): Pres
 
 /** All rows of a proof are in: do they prove the chosen test BY POSITION? If not, clear the row at fault. */
 function finishProof(s: TypingState, q: CBQuestion, p: PairsPart): PressResult {
-  const res = CB.checkPairs(q, { pairs: p.rows.map(r => rowResp(r, p.askReasons)), test: p.test });
-  if (res.correct) return partDone(s);
+  const res = CB.checkPairs(q, { pairs: p.rows.map(r => rowResp(r, p.askReasons)), test: p.test, ordered: true });
+  if (res.correct && aasOrderOk(p.test!, p.rows.map(r => keyEl(r.key || '')))) return partDone(s);
+  if (res.correct) {
+    // AAS with the side opposite the second angle: clear the side, or else the two angles (keeping the side)
+    const finishable = (js: number[]) => { const t: PairsPart = JSON.parse(JSON.stringify(p)); js.forEach(j => clearRow(t.rows[j])); return proofPlan(q, t) !== null; };
+    const toClear = [[2], [0, 1]].find(js => js.every(j => !p.rows[j].prefilled) && finishable(js)) || [0, 1, 2];
+    toClear.forEach(j => clearRow(p.rows[j]));
+    p.order = p.order.filter(j => !toClear.includes(j));
+    return wrong(s, q, 'aas-order', 'In AAS the side must be opposite the first angle.');
+  }
   const cls: string = res.classification || '';
   const idx = p.rows.map((_, j) => j);
   const sideRows = idx.filter(j => p.rows[j].kind === 'S'), angleRows = idx.filter(j => p.rows[j].kind === 'A');
@@ -388,7 +401,7 @@ function checkChoose(s: TypingState, q: CBQuestion, p: ChoosePart, opt: string):
 function checkReason(s: TypingState, q: CBQuestion, p: PairsPart, i: number): PressResult {
   const r = p.rows[i];
   const done = p.order.filter(j => j !== i).map(j => rowResp(p.rows[j], false));
-  const res = CB.checkPairs(q, { pairs: [...done, rowResp(r, true)] });
+  const res = CB.checkPairs(q, { pairs: [...done, rowResp(r, true)], ordered: !!r.tag });
   const rr = res.rows[res.rows.length - 1];
   if (rr.reasonCorrect !== false) return finishRow(s, q, p, i);
   r.reason = '';

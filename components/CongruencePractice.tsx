@@ -45,6 +45,8 @@ const SLIP_LABELS: Record<string, string> = {
   'not-right-angle': 'Putting another angle in the right-angle row',
   'not-hypotenuse': 'Putting a shorter side in the hypotenuse row',
   'proves-other': 'Pairs that prove a different test from the one chosen',
+  'mapping-order': 'Letters not in mapping order (PR = QR, not PR = RQ)',
+  'aas-order': 'AAS side not opposite the first angle',
 };
 
 interface Session { correct: number; attempts: number; combo: number; best: number; start: number; end: number | null }

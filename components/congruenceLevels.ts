@@ -86,7 +86,7 @@ export const CONGRUENCE_MODES: Record<string, ModeDef> = {
         skills: [
           { title: '1. The mapping', text: 'Type a letter for each corner. Each pair of matching corners lights up in its own colour, so the letters left over are easy to see.' },
           { title: '2. The test', text: 'Click the test (or press 1, 2, 3 or 4): SSS, SAS, AAS or RHS.' },
-          { title: '3. The proof', text: 'There is one row for each letter of the test. AB = __ is given: type the matching side or angle. The colours show which letters go together.' },
+          { title: '3. The proof', text: 'There is one row for each letter of the test. AB = __ is given: type the matching side or angle, letter by letter from the mapping (if A ↦ X and B ↦ Y, type XY, not YX). The colours show which letters go together.' },
           { title: 'Easier diagrams', text: 'The triangles are separate, and the second one is only turned, never flipped.' },
         ],
       },
@@ -95,8 +95,8 @@ export const CONGRUENCE_MODES: Record<string, ModeDef> = {
         items: [{ type: 'guided-proof' }],
         skills: [
           { title: 'Flipped triangles', text: 'The second triangle can be turned AND flipped over, so match corners by the markings, not by where they sit.' },
-          { title: 'Side or angle', text: 'Each row says what goes in it: an S row is a pair of sides (two letters each, like AB = XY). An A row already shows ∠, so type three letters with the corner in the middle, like ABC = XYZ. The = is added for you.' },
-          { title: 'Follow the test', text: 'SAS: a side, the angle BETWEEN the sides, then the other side. AAS: two angles, then a side OPPOSITE one of them (a side between them is ASA, which is not one of our tests). RHS: the right angle, the hypotenuse, then another side.' },
+          { title: 'Side or angle', text: 'Each row says what goes in it: an S row is a pair of sides (two letters each, like AB = XY). An A row already shows ∠, so type three letters with the corner in the middle, like ABC = XYZ. The = is added for you. The right-hand letters follow the mapping in order: if A ↦ X and B ↦ Y, then AB = XY, not YX.' },
+          { title: 'Follow the test', text: 'SAS: a side, the angle BETWEEN the sides, then the other side. AAS: two angles, then the side OPPOSITE THE FIRST angle, like ∠PSR, ∠SRP, then RP (a side between the two angles is ASA, which is not one of our tests). RHS: the right angle, the hypotenuse, then another side.' },
         ],
       },
       3: {

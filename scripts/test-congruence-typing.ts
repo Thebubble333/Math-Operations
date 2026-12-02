@@ -74,7 +74,12 @@ function assignments(q: CBQuestion, test: string) {
   const fit = (t: string, f: any) => t === 'R' ? f.kind === 'R' : t === 'A' ? f.leftEl.t === 'angle' : t === 'H' ? f.leftEl.t === 'side' && rv && !f.leftEl.p.includes(rv) : f.leftEl.t === 'side';
   const out: { facts: any[]; cls: string }[] = [];
   const go = (acc: any[]) => {
-    if (acc.length === 3) { out.push({ facts: acc, cls: classify(acc) }); return; }
+    if (acc.length === 3) {
+      let cls = classify(acc);
+      // AAS is written angle, angle, side: the side must be opposite the FIRST angle
+      if (test === 'AAS' && cls === 'AAS' && acc[2].leftEl.p.includes(acc[0].leftEl.v)) cls = 'AAS-ORDER';
+      out.push({ facts: acc, cls }); return;
+    }
     for (const f of q.pool) if (!acc.includes(f) && fit(tags[acc.length], f)) go([...acc, f]);
   };
   go([]);
@@ -145,13 +150,14 @@ function testProof(q: CBQuestion, level: number) {
     for (const a of asg.filter(x => x.cls !== test)) {
       const e = typeAll(sr, q, a.facts.flatMap((f: any) => rowKeys(f, p.askReasons)));
       const last = e.events[e.events.length - 1];
-      const want = a.cls === 'ASA' ? 'wrong:asa' : a.cls === 'SSA' ? 'wrong:ssa' : null;
+      const want = a.cls === 'ASA' ? 'wrong:asa' : a.cls === 'SSA' ? 'wrong:ssa' : a.cls === 'AAS-ORDER' ? 'wrong:aas-order' : null;
       if (want) ok(last === want, `${a.cls} rows for ${test} gave ${last}`, q);
       else ok(last.startsWith('wrong'), `${a.cls} rows for ${test} accepted (${last})`, q);
       ok(e.s.message.length > 0, `${a.cls} rows: no message`, q);
       const rows = (e.s.parts[2] as any).rows;
       const kept = rows.filter((x: any) => x.stage === 'done');
       // ASA: the side row is cleared, unless those two angles can't finish AAS at all
+      if (a.cls === 'AAS-ORDER') ok(kept.length >= 1 && kept.length <= 2, 'AAS order: the side (or the two angles) should be cleared', q);
       if (a.cls === 'ASA') ok(kept.length === 2 && (kept.every((x: any) => x.kind === 'A') || !proofPlan(q, { ...p, rows: p.rows.map((x: any, j: number) => j === 2 ? { ...x, key: undefined } : { ...x, key: CB.elKey(a.facts[j].leftEl) }) })), 'ASA: the side row should be cleared', q);
       if (test === 'SAS' && a.cls === 'SSA') ok(kept.length >= 1 && rows.filter((x: any) => x.stage !== 'done').length >= 1, 'SSA: a row should be cleared', q);
       const fin = typeAll(e.s, q, proofRowKeys(q, e.s));
@@ -191,6 +197,17 @@ function testProof(q: CBQuestion, level: number) {
   sm = typeAll(sm, q, leftKept(sm) ? [...R, ...(p.askReasons ? [pick(REASON_KEY[f0.reason])] : [])] : rowKeys(f0, p.askReasons)).s;
   ok(sm.reveal === '' && sm.misses[2] === 0, 'the next row should start with no misses', q);
   ok(typeAll(sm, q, proofRowKeys(q, sm)).s.solved, 'cannot finish after a reveal', q);
+  // letters out of mapping order (PR = RQ instead of PR = QR, or ∠PSR = ∠RTQ) are refused, and the left side stays
+  {
+    const rev = r0.kind === 'S' ? [R[1], R[0]] : [R[2], R[1], R[0]];
+    const e2 = typeAll(sr, q, [...L, ...rev]);
+    ok(e2.events[e2.events.length - 1] === 'wrong:mapping-order' && e2.s.message.includes('mapping order'), `out-of-order letters gave ${e2.events[e2.events.length - 1]}`, q);
+    const rr = (e2.s.parts[2] as any).rows[0];
+    ok(rr.stage === 'right' && rr.left === L.join('') && rr.right === '', 'out-of-order: left side should stay, right cleared', q);
+    // either triangle first is still fine when the letters match in order
+    const e3 = typeAll(sr, q, [...R, ...L]);
+    ok(!bad(e3.events).length, `right triangle first, in order, refused: ${bad(e3.events).join(',')}`, q);
+  }
   // level 3: a wrong reason is refused, and the pair stays
   if (level === 3) {
     const keys = rowKeys(f0, false);
