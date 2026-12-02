@@ -48,6 +48,8 @@ const SIDE_FONT = 16, UNKNOWN_FONT = 19, ANGLE_FONT = 15, ANGLE_UNKNOWN_FONT = 1
 const textW = (t: string, font: number) => t.replace('°', '').length * font * 0.58 + (t.includes('°') ? font * 0.4 : 0) + 4;
 const reach = (d: P, w: number, h: number) => Math.abs(d[0]) * w / 2 + Math.abs(d[1]) * h / 2;
 
+/** How far a label's box is from a point (0 if the point is inside it). */
+const boxDist = (b: Box, p: P) => Math.hypot(Math.max(Math.abs(p[0] - b.x) - b.w / 2, 0), Math.max(Math.abs(p[1] - b.y) - b.h / 2, 0));
 export function sideBox(s: CSide): Box {
   const font = s.unknown ? UNKNOWN_FONT : SIDE_FONT;
   const w = textW(s.text, font), h = font + 3;
@@ -64,10 +66,30 @@ export function angleBox(c: CArc): Box {
   const w = textW(c.text, font), h = font + 3;
   const mid = dirv(from + size / 2);
   const n1 = dirv(from + 90), n2 = dirv(from + size - 90);
-  const d = size >= 180 ? arcRadius(size) + reach(mid, w, h) + 3
-    : Math.max(arcRadius(size) + reach(mid, w, h) + 3, (Math.max(reach(n1, w, h), reach(n2, w, h)) + 3) / Math.sin((size / 2) * RAD));
-  const [x, y] = add(c.at, mid, d);
-  return { x, y, w, h, text: c.text, kind: 'angle' };
+  if (size >= 180) {
+    const [x, y] = add(c.at, mid, arcRadius(size) + reach(mid, w, h) + 3);
+    return { x, y, w, h, text: c.text, kind: 'angle' };
+  }
+  // Try directions across the angle. Along each, the label goes as close to the corner as it can
+  // while staying 3px inside both arms and clear of the arc; keep the one whose middle ends up closest
+  // (a wide label such as (4x + 10)° often fits snugly along one arm rather than on the bisector).
+  const base = arcRadius(size), corners: P[] = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
+  const in1 = n1, in2 = n2;   // inward normals of the two arms
+  let best = { score: Infinity, x: 0, y: 0 };
+  const edge = Math.min(8, size / 4);
+  for (let t = edge; t <= size - edge + 1e-9; t += 2) {
+    const u = dirv(from + t);
+    let d = 0;
+    for (const n of [in1, in2]) {
+      const nu = n[0] * u[0] + n[1] * u[1];
+      for (const k of corners) d = Math.max(d, (3 - (n[0] * k[0] + n[1] * k[1])) / nu);
+    }
+    const gapAt = (dd: number) => boxDist({ x: c.at[0] + u[0] * dd, y: c.at[1] + u[1] * dd, w, h, text: '', kind: 'angle' }, c.at);
+    while (gapAt(d) < base + 3) d += 0.5;
+    const score = d + 0.08 * Math.abs(t - size / 2);   // the label's middle as near the corner as it can be
+    if (score < best.score) best = { score, x: c.at[0] + u[0] * d, y: c.at[1] + u[1] * d };
+  }
+  return { x: best.x, y: best.y, w, h, text: c.text, kind: 'angle' };
 }
 /** The directions of the lines (and of the circle) leaving a point. */
 function raysAt(at: P, f: CFig): number[] {
@@ -107,6 +129,13 @@ export function pointBox(c: CPoint, f: CFig): Box {
   const [x, y] = add(c.at, dir, d);
   return { x, y, w, h, text: c.name, kind: 'point' };
 }
+/** The drawn radius of an arc: it grows out towards its label (a label pushed away from a narrow
+ * corner still sits on its arc), but stays well inside the shorter arm. */
+export function arcRadiusOf(c: CArc): number {
+  const base = arcRadius(arcSpan(c).size);
+  const arm = Math.min(dist(c.at, c.p1), dist(c.at, c.p2));
+  return Math.max(base, Math.min(boxDist(angleBox(c), c.at) - 5, arm - 16, 44));
+}
 export const allBoxes = (f: CFig): Box[] => [...f.sides.map(sideBox), ...f.arcs.map(angleBox), ...f.points.map(p => pointBox(p, f))];
 
 const RIGHT = 12;
@@ -133,13 +162,25 @@ export function layoutProblems(f: CFig): string[] {
       if (j > i && Math.abs(b.x - o.x) < (b.w + o.w) / 2 + 3 && Math.abs(b.y - o.y) < (b.h + o.h) / 2 + 3) out.push(`labels ${b.text} and ${o.text} overlap`);
     });
     for (const c of f.arcs) {
-      const { from, size } = arcSpan(c), r = arcRadius(size);
+      const { from, size } = arcSpan(c), r = arcRadiusOf(c);
       for (let a = 0; a <= size; a += 4) if (inside(b, add(c.at, dirv(from + a), r), 1)) { out.push(`label ${b.text} touches an arc`); break; }
     }
     for (const r of f.rights) for (const p of rightSquare(r)) if (inside(b, p, 2)) { out.push(`label ${b.text} touches a right-angle mark`); break; }
   });
+  // an angle's label is clearly nearer its own corner than any other labelled point or marked corner
+  // (a corner is where two lines meet at an angle: not a point part-way along a straight line)
+  const lineRays = (at: P) => raysAt(at, { ...f, R: -1 });
+  const isCorner = (at: P) => { const hs = lineRays(at); return hs.some(h => hs.some(k => { const d = mod360(h - k); return d > 5 && Math.abs(d - 180) > 5 && d < 355; })); };
+  // (a corner with a right-angle mark already shows its own angle)
+  const corners = [...f.points.map(p => p.at), ...f.arcs.map(c => c.at)].filter(q => isCorner(q) && !f.rights.some(r => dist(r.at, q) < 0.5));
   for (const c of f.arcs) {
-    const { from, size } = arcSpan(c), r = arcRadius(size);
+    const b = angleBox(c), own = boxDist(b, c.at);
+    const mid = dist([b.x, b.y], c.at);
+    if (own > arcRadiusOf(c) + 12 || mid > 70) out.push(`label ${c.text} is far from its arc`);
+    for (const q of corners) if (dist(q, c.at) > 0.5 && (boxDist(b, q) < own * 1.25 + 4 || dist([b.x, b.y], q) < mid * 1.15)) { out.push(`label ${c.text} is close to another corner`); break; }
+  }
+  for (const c of f.arcs) {
+    const { from, size } = arcSpan(c), r = arcRadiusOf(c);
     for (const p of [c.p1, c.p2]) if (dist(p, c.at) < r + 14) out.push(`an arm of ${c.text} is too short`);
     for (const h of raysAt(c.at, f)) {
       const off = mod360(h - from);
@@ -157,8 +198,10 @@ export function layoutProblems(f: CFig): string[] {
 }
 
 const f1 = (x: number) => x.toFixed(1);
+/** Letters in an expression such as (4x − 30)° are set in italic, like the rest of the maths. */
+const mathy = (t: string) => t.replace(/(?<![A-Za-z])[a-z](?![A-Za-z])/g, m => `<tspan font-style="italic">${m}</tspan>`);
 const text = (b: Box, font: number, fill: string, italic: boolean) =>
-  `<text x="${f1(b.x)}" y="${f1(b.y)}" text-anchor="middle" dominant-baseline="central" font-family="Georgia, serif"${italic ? ' font-style="italic"' : ''} font-size="${font}" fill="${fill}">${b.text}</text>`;
+  `<text x="${f1(b.x)}" y="${f1(b.y)}" text-anchor="middle" dominant-baseline="central" font-family="Georgia, serif"${italic ? ' font-style="italic"' : ''} font-size="${font}" fill="${fill}">${italic ? b.text : mathy(b.text)}</text>`;
 export function drawCFig(f: CFig): string {
   let out = `<circle cx="${f1(f.O[0])}" cy="${f1(f.O[1])}" r="${f.R}" fill="none" stroke="#334155" stroke-width="2.5"/>`;
   const xs: number[] = [f.O[0] - f.R, f.O[0] + f.R], ys: number[] = [f.O[1] - f.R, f.O[1] + f.R];
@@ -171,7 +214,7 @@ export function drawCFig(f: CFig): string {
     out += `<polyline points="${f1(a[0])},${f1(a[1])} ${f1(b[0])},${f1(b[1])} ${f1(c[0])},${f1(c[1])}" fill="none" stroke="#64748b" stroke-width="1.8"/>`;
   }
   for (const c of f.arcs) {
-    const { from, size } = arcSpan(c), r = arcRadius(size);
+    const { from, size } = arcSpan(c), r = arcRadiusOf(c);
     const s = add(c.at, dirv(from), r), e = add(c.at, dirv(from + size), r);
     out += `<path d="M${f1(s[0])},${f1(s[1])} A${r},${r} 0 ${size > 180 ? 1 : 0} 1 ${f1(e[0])},${f1(e[1])}" fill="none" stroke="${c.unknown ? '#6366f1' : '#64748b'}" stroke-width="1.8"/>`;
   }
@@ -181,7 +224,7 @@ export function drawCFig(f: CFig): string {
   for (const c of f.arcs) out += c.unknown ? text(keep(angleBox(c)), ANGLE_UNKNOWN_FONT, '#4f46e5', true) : text(keep(angleBox(c)), ANGLE_FONT, '#1e293b', false);
   for (const p of f.points) out += text(keep(pointBox(p, f)), POINT_FONT, '#475569', true);
   const x0 = Math.min(...xs) - 8, y0 = Math.min(...ys) - 8, x1 = Math.max(...xs) + 8, y1 = Math.max(...ys) + 8;
-  return `<svg viewBox="${f1(x0)} ${f1(y0)} ${f1(x1 - x0)} ${f1(y1 - y0)}" style="max-height:300px" xmlns="http://www.w3.org/2000/svg">${out}</svg>`;
+  return `<svg viewBox="${f1(x0)} ${f1(y0)} ${f1(x1 - x0)} ${f1(y1 - y0)}" style="max-height:clamp(240px, calc(100vh - 330px), 520px)" xmlns="http://www.w3.org/2000/svg">${out}</svg>`;
 }
 
 // ---------------------------------------------------------------- parts and slips
@@ -458,7 +501,7 @@ function cyclic(rng: () => number): Built {
 function tangentFig(rng: () => number, alpha: number) {
   const t0 = randInt(rng, 0, 359), s = rng() < 0.5 ? 1 : -1;
   const A = on(t0), u = dirv(t0 + 90 * s), T = add(A, u, R * Math.tan(alpha * RAD));
-  return { A, T, segs: [{ a: O, b: A }, { a: add(A, u, -32), b: T }, { a: O, b: T }] };
+  return { A, T, segs: [{ a: O, b: A }, { a: add(A, u, -0.45 * R), b: T }, { a: O, b: T }] };
 }
 function tanTri(rng: () => number): Built {
   const alpha = randInt(rng, 30, 62), k = tangentFig(rng, alpha), v = pick(rng, LETTERS), atO = rng() < 0.5;
