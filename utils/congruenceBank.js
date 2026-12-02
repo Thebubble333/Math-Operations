@@ -1178,7 +1178,7 @@ const CongruenceBank = (function (global) {
   }
 
   // Check one row (left = right). Returns status + a specific message.
-  function checkPair(q, leftIn, rightIn, rowKind) {
+  function checkPair(q, leftIn, rightIn, rowKind, ordered) {
     const expect = rowKind === 'S' || rowKind === 'H' ? 'side' : rowKind === 'A' || rowKind === 'R' ? 'angle' : null;
     const L = parseElement(leftIn, expect), R = parseElement(rightIn, expect);
     if (!L || !R) return { status: 'invalid', code: 'format', message: expect === 'side' ? 'Name a side with two letters, like AB.' : expect === 'angle' ? 'Name an angle with three letters (the middle letter is the vertex), like ABC.' : 'Type two letters for a side or three letters for an angle.' };
@@ -1199,6 +1199,12 @@ const CongruenceBank = (function (global) {
       const letters = a.t === 'side' ? a.p : [a.a, a.v, a.c];
       return { status: 'wrong', code: 'not-matching', matchedRight: elStr(image),
         message: `${elStr(a)} matches ${elStr(image)}, not ${elStr(b)}. Use the vertex mapping: ${letters.map(l => `${l} ${MAPSTO} ${m[l]}`).join(', ')}.` };
+    }
+    // proofs: the letters must follow the mapping in order (PR = QR, not PR = RQ)
+    if (ordered && (a.t === 'side' ? b.p[0] !== image.p[0] : b.a !== image.a)) {
+      const letters = a.t === 'side' ? a.p : [a.a, a.v, a.c];
+      return { status: 'wrong', code: 'mapping-order', matchedRight: elStr(image),
+        message: `Keep the letters in mapping order: ${letters.map(l => `${l} ${MAPSTO} ${m[l]}`).join(', ')}, so ${elStr(a)} = ${elStr(image)}.` };
     }
     const keys = (q.pool || q.answer.pairs || q.facts).map(p => elKey(p.leftEl));
     const k = elKey(a);
@@ -1229,7 +1235,7 @@ const CongruenceBank = (function (global) {
     (resp.pairs || []).forEach((row, i) => {
       // a row may carry its own kind (null = work it out from the letters: 2 = side, 1 or 3 = angle)
       const kind = row && 'kind' in row ? row.kind : q.input.rows ? (q.input.rows[i] || {}).kind : (q.input.steps ? (q.input.steps[1].rows[i] || {}).kind : null);
-      const r = checkPair(q, row.left, row.right, kind);
+      const r = checkPair(q, row.left, row.right, kind, !!resp.ordered);
       if (r.status === 'correct') {
         if (used.has(r.key)) { r.status = 'duplicate'; r.message = 'You already used this pair.'; }
         else {
