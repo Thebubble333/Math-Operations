@@ -78,32 +78,33 @@ export const CONGRUENCE_MODES: Record<string, ModeDef> = {
     },
   },
   proofs: {
-    title: 'Proofs', blurb: 'Pairs, reasons and the test.', icon: '≡', color: 'bg-fuchsia-500', roundLength: 10,
+    title: 'Proofs', blurb: 'Mapping, test, then the proof.', icon: '≡', color: 'bg-fuchsia-500', roundLength: 10,
     levels: {
       1: {
-        name: 'Match the pairs', summary: 'The first side or angle of each pair is given.',
-        items: [{ type: 'write-pairs' }],
+        name: 'Finish the pairs', summary: 'Mapping, test, then the first half of each pair is given.',
+        items: [{ type: 'guided-proof' }],
         skills: [
-          { title: 'Finish each pair', text: 'AB = __ is given. Type the matching side or angle of the other triangle.' },
-          { title: 'Then the test', text: 'After the three pairs, type the test: SSS, SAS, AAS or RHS.' },
+          { title: '1. The mapping', text: 'Type a letter for each corner. Each pair of matching corners lights up in its own colour, so the letters left over are easy to see.' },
+          { title: '2. The test', text: 'Click the test (or press 1, 2, 3 or 4): SSS, SAS, AAS or RHS.' },
+          { title: '3. The proof', text: 'There is one row for each letter of the test. AB = __ is given: type the matching side or angle. The colours show which letters go together.' },
+          { title: 'Easier diagrams', text: 'The triangles are separate, and the second one is only turned, never flipped.' },
         ],
       },
       2: {
-        name: 'Write the pairs', summary: 'Write all three pairs yourself, then the test.',
-        items: [{ type: 'write-pairs' }],
+        name: 'Write the pairs', summary: 'Flipped triangles, and you write every pair yourself.',
+        items: [{ type: 'guided-proof' }],
         skills: [
-          { title: 'How to type a pair', text: 'Type a side like AB=XY. Angles use three letters with the corner in the middle, like ABC=XYZ (the = is added for you).' },
-          { title: 'Any order', text: 'The three pairs can go in any order, and either triangle can go first.' },
-          { title: 'Position matters', text: 'For AAS the side must be opposite one of your angles. A side between the two angles is ASA, which is not one of our tests.' },
+          { title: 'Flipped triangles', text: 'The second triangle can be turned AND flipped over, so match corners by the markings, not by where they sit.' },
+          { title: 'Side or angle', text: 'Each row says what goes in it: an S row is a pair of sides (two letters each, like AB = XY). An A row already shows ∠, so type three letters with the corner in the middle, like ABC = XYZ. The = is added for you.' },
+          { title: 'Follow the test', text: 'SAS: a side, the angle BETWEEN the sides, then the other side. AAS: two angles, then a side OPPOSITE one of them (a side between them is ASA, which is not one of our tests). RHS: the right angle, the hypotenuse, then another side.' },
         ],
       },
       3: {
-        name: 'Full proofs', summary: 'Shared sides: mapping, pairs with reasons, then the test.',
-        items: [{ type: 'full-proof' }, { type: 'full-proof' }, { type: 'write-pairs' }],
+        name: 'Full proofs', summary: 'Shared sides and corners, with a reason for each pair.',
+        items: [{ type: 'guided-proof' }],
         skills: [
-          { title: 'Mapping first', text: 'Start with the vertex mapping, just like on paper.' },
+          { title: 'Shared sides and corners', text: 'A common side, vertically opposite angles and alternate angles (from parallel lines) all count as equal pairs, even with no ticks.' },
           { title: 'Reasons', text: 'After each pair, type one letter for the reason: G given, C common side or angle, V vertically opposite, A alternate angles (parallel lines), R right angle.' },
-          { title: 'Then the test', text: 'Finish with the test that your three pairs prove.' },
         ],
       },
     },

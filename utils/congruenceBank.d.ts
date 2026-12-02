@@ -1,5 +1,5 @@
 // Loose typings for utils/congruenceBank.js (question generator + checker for congruent triangles).
-export type InputKind = 'mapping' | 'letters' | 'test' | 'pairs' | 'fact' | 'steps';
+export type InputKind = 'mapping' | 'letters' | 'test' | 'pairs' | 'fact' | 'steps' | 'proof';
 export interface CBQuestion {
   id: string; type: string; family: 'mapping' | 'test'; difficulty: number; seed: number;
   title: string; prompt: string; svg: string; figure: any; showFigure?: boolean;
@@ -27,6 +27,7 @@ export interface CongruenceBankAPI {
   poolHas(q: CBQuestion, s: string): boolean;
   classifyFacts(facts: any[]): string;
   VALID_TESTS: string[];
+  elKey(el: any): string;
 }
 declare const CongruenceBank: CongruenceBankAPI;
 export default CongruenceBank;

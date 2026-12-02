@@ -42,6 +42,9 @@ const SLIP_LABELS: Record<string, string> = {
   reason: 'Choosing the wrong reason',
   format: 'Typing a side or angle in the wrong format',
   'type-mismatch': 'Setting a side equal to an angle',
+  'not-right-angle': 'Putting another angle in the right-angle row',
+  'not-hypotenuse': 'Putting a shorter side in the hypotenuse row',
+  'proves-other': 'Pairs that prove a different test from the one chosen',
 };
 
 interface Session { correct: number; attempts: number; combo: number; best: number; start: number; end: number | null }
@@ -57,8 +60,8 @@ const saveLevel = (mode: string, l: Level) => { try { localStorage.setItem(LEVEL
 const LEVEL_UP_ACCURACY = 80, LEVEL_UP_MIN_TIMED = 10;
 
 // ---------------------------------------------------------------- small display pieces
-const Slot: React.FC<{ text: string; active?: boolean; state?: 'ok' | 'bad' | ''; wide?: boolean }> = ({ text, active, state, wide }) => (
-  <span className={`inline-flex items-end justify-center ${wide ? 'min-w-[3.2rem]' : 'min-w-[1.6rem]'} h-10 px-0.5 border-b-[3px] font-serif italic text-3xl leading-none pb-1 transition-colors
+const Slot: React.FC<{ text: React.ReactNode; active?: boolean; state?: 'ok' | 'bad' | ''; wide?: boolean; compact?: boolean }> = ({ text, active, state, wide, compact }) => (
+  <span className={`inline-flex items-end justify-center ${compact ? 'min-w-[2.4rem] h-9 text-2xl sm:min-w-[3.2rem] sm:h-10 sm:text-3xl' : `${wide ? 'min-w-[3.2rem]' : 'min-w-[1.6rem]'} h-10 text-3xl`} px-0.5 border-b-[3px] font-serif italic leading-none pb-1 transition-colors
     ${state === 'ok' ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300'
       : state === 'bad' ? 'border-rose-500 text-rose-600'
         : active ? 'border-indigo-500 text-slate-900 dark:text-white' : 'border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white'}`}>
@@ -94,9 +97,9 @@ const RowView: React.FC<{ r: Row; active: boolean; bad: boolean; askReasons: boo
       <Sym>=</Sym>
       <Slot wide text={showEl(r.right, r.kind)} active={rightActive} state={st || (r.stage === 'reason' ? 'ok' : bad && rightActive ? 'bad' : '')} />
       {askReasons && (
-        <span className="ml-3 inline-flex items-end">
+        <span className="ml-1 sm:ml-3 inline-flex items-end">
           <Sym>(</Sym>
-          <span className={`min-w-[5rem] h-10 border-b-[3px] text-base font-bold pb-1.5 px-1 inline-flex items-end justify-center ${done ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300' : reasonActive ? (bad ? 'border-rose-500' : 'border-indigo-500') : 'border-slate-300 dark:border-slate-600'} text-slate-700 dark:text-slate-200`}>
+          <span className={`min-w-[4.5rem] h-9 sm:h-10 border-b-[3px] text-sm sm:text-base font-bold pb-1.5 px-1 inline-flex items-end justify-center ${done ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300' : reasonActive ? (bad ? 'border-rose-500' : 'border-indigo-500') : 'border-slate-300 dark:border-slate-600'} text-slate-700 dark:text-slate-200`}>
             {r.reason ? reasonText(r.reason) : reasonActive ? <span className="inline-block w-0.5 h-6 bg-indigo-500 animate-pulse" /> : ''}
           </span>
           <Sym>)</Sym>
@@ -124,10 +127,166 @@ const TestView: React.FC<{ p: Extract<Part, { kind: 'test' }>; q: CBQuestion; ac
   );
 };
 
+// ---------------------------------------------------------------- proofs: mapping, test, then the rows
+/* Each pair of matching corners gets its own colour as soon as it is mapped, in the diagram, the mapping
+ * and the proof, so the corners left over stand out and AB = XY matches colour for colour. */
+const VERTEX_COLOURS = [
+  { cls: 'text-red-600 dark:text-red-400', hex: '#dc2626', tint: '#fee2e2' },
+  { cls: 'text-blue-600 dark:text-blue-400', hex: '#2563eb', tint: '#dbeafe' },
+  { cls: 'text-green-600 dark:text-green-400', hex: '#16a34a', tint: '#dcfce7' },
+];
+interface Colours { src: Record<string, number>; dst: Record<string, number> }
+function mappingColours(p: Extract<Part, { kind: 'mapping' }>): Colours {
+  const src: Record<string, number> = {}, dst: Record<string, number> = {};
+  p.rows.forEach((l, i) => { if (p.vals[i]) { src[l] = i; dst[p.vals[i]] = i; } });
+  return { src, dst };
+}
+/** Colour each vertex letter in the diagram: corners of the first triangle by their row, the others by the row they are mapped from. */
+function figureCss(q: CBQuestion, c: Colours, scope: string): string {
+  return Object.keys(q.figure.points).map(l => {
+    const i = q.tri1.includes(l) ? c.src[l] : c.dst[l];
+    if (i === undefined) return '';
+    const v = VERTEX_COLOURS[i];
+    return `.${scope} text.cb-letter[data-vertex="${l}"]{fill:${v.hex};font-weight:700;stroke:${v.tint};stroke-width:10px;paint-order:stroke;stroke-linejoin:round}`;
+  }).join('');
+}
+/** Letters of one side of a proof row, each in its vertex colour. */
+const Coloured: React.FC<{ text: string; side: 'src' | 'dst'; c: Colours }> = ({ text, side, c }) => (
+  <>{text.split('').map((l, i) => {
+    const k = (side === 'src' ? c.src : c.dst)[l];
+    return <span key={i} className={k === undefined ? '' : VERTEX_COLOURS[k].cls}>{l}</span>;
+  })}</>
+);
+/** Which way round a row was typed: is the left-hand side from the first triangle? */
+function leftIsFirst(q: CBQuestion, r: Row): boolean {
+  if (r.key) {
+    const keyLetters = r.key.replace(/^[SA]:/, '').replace(':', '').split('').sort().join('');
+    return r.left.split('').sort().join('') === keyLetters;
+  }
+  const l = r.left[0];
+  return !l || q.tri1.includes(l);
+}
+const TAG_NAMES: Record<string, string> = { S: 'Side', A: 'Angle', R: 'Right angle', H: 'Hypotenuse' };
+
+const ProofRowView: React.FC<{ q: CBQuestion; r: Row; c: Colours; active: boolean; bad: boolean; askReasons: boolean }> = ({ q, r, c, active, bad, askReasons }) => {
+  const done = r.stage === 'done';
+  const leftActive = active && r.stage === 'left', rightActive = active && r.stage === 'right', reasonActive = active && r.stage === 'reason';
+  const first = leftIsFirst(q, r);
+  const angle = r.kind === 'A';
+  const el = (text: string, side: 'src' | 'dst') => text ? <Coloured text={text} side={side} c={c} /> : '';
+  const half = (text: string, side: 'src' | 'dst', isActive: boolean, okNow: boolean) => (
+    <span className="inline-flex items-end">
+      {angle && <span className="text-2xl sm:text-3xl font-serif text-slate-500 dark:text-slate-400 pb-1 pr-0.5">∠</span>}
+      <Slot compact text={el(text, side)} active={isActive} state={okNow ? 'ok' : bad && isActive ? 'bad' : ''} />
+    </span>
+  );
+  return (
+    <div className="flex items-end flex-wrap gap-y-1">
+      <span title={TAG_NAMES[r.tag || 'S']}
+        className={`self-center mr-2 sm:mr-3 w-8 h-8 shrink-0 rounded-lg text-sm font-black flex items-center justify-center ${done ? 'bg-emerald-500 text-white' : active ? 'bg-fuchsia-500 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'}`}>
+        {r.tag}
+      </span>
+      {half(r.left, first ? 'src' : 'dst', leftActive, done || r.prefilled || r.stage !== 'left')}
+      <Sym>=</Sym>
+      {half(r.right, first ? 'dst' : 'src', rightActive, done || r.stage === 'reason')}
+      {r.tag === 'R' && !askReasons && <span className="text-2xl font-serif text-slate-400 dark:text-slate-500 pb-1 pl-2">= 90°</span>}
+      {askReasons && (
+        <span className="ml-3 inline-flex items-end">
+          <Sym>(</Sym>
+          <span className={`min-w-[5rem] h-10 border-b-[3px] text-base font-bold pb-1.5 px-1 inline-flex items-end justify-center ${done ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300' : reasonActive ? (bad ? 'border-rose-500' : 'border-indigo-500') : 'border-slate-300 dark:border-slate-600'} text-slate-700 dark:text-slate-200`}>
+            {r.reason ? reasonText(r.reason) : reasonActive ? <span className="inline-block w-0.5 h-6 bg-indigo-500 animate-pulse" /> : ''}
+          </span>
+          <Sym>)</Sym>
+        </span>
+      )}
+    </div>
+  );
+};
+
+const StepLabel: React.FC<{ n: number; text: string; on: boolean; done: boolean }> = ({ n, text, on, done }) => (
+  <div className={`flex items-center gap-2 mb-3 text-xs font-black uppercase tracking-widest ${on ? 'text-fuchsia-600 dark:text-fuchsia-400' : done ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-300 dark:text-slate-600'}`}>
+    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] ${on ? 'bg-fuchsia-500 text-white' : done ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-400'}`}>{done ? '✓' : n}</span>
+    {text}
+  </div>
+);
+
+const ProofLayout: React.FC<{ q: CBQuestion; typing: TypingState; bad: boolean; onKey: (k: string) => void; onFigureDown: (e: React.MouseEvent | React.TouchEvent) => void }> = ({ q, typing, bad, onKey, onFigureDown }) => {
+  const [mp, ch, pr] = typing.parts as [Extract<Part, { kind: 'mapping' }>, Extract<Part, { kind: 'choose' }>, Extract<Part, { kind: 'pairs' }>];
+  const c = mappingColours(mp);
+  const cur = typing.solved ? -1 : typing.cur;
+  const curRow = pr.rows.findIndex(r => r.stage !== 'done');
+  const stepRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (cur >= 1) stepRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [cur]);
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-5 items-start [grid-template-areas:'fig_fig'_'map_test'_'proof_proof']
+      lg:grid-cols-[minmax(0,1fr)_auto_minmax(26rem,1.2fr)] lg:gap-x-6 lg:[grid-template-areas:'fig_map_test'_'fig_map_proof'] lg:grid-rows-[auto_1fr]">
+      <style>{figureCss(q, c, 'cb-proof-fig')}</style>
+      <div className="cb-proof-fig [grid-area:fig] flex justify-center bg-white rounded-2xl p-1 select-none [&_.cb-letter]:cursor-pointer [&_svg]:max-w-[640px] [&_svg]:w-full [&_svg]:max-h-[210px] sm:[&_svg]:max-h-none"
+        onMouseDown={onFigureDown} onTouchStart={onFigureDown}
+        role="img" aria-label="two congruent triangles"
+        dangerouslySetInnerHTML={{ __html: q.svg }} />
+
+      <div className={`[grid-area:map] lg:border-l lg:pl-6 lg:self-stretch border-slate-100 dark:border-slate-700 ${bad && cur === 0 ? 'animate-shake' : ''}`}>
+        <StepLabel n={1} text="Mapping" on={cur === 0} done={mp.done} />
+        <div className="inline-grid grid-cols-[auto_auto_auto] items-end gap-x-1 gap-y-2">
+          {mp.rows.map((l, i) => {
+            const k = mp.vals[i] ? i : undefined;
+            const next = mp.vals.findIndex(v => !v);
+            return (
+              <React.Fragment key={l}>
+                <span className={`text-3xl font-serif italic text-right pb-1 ${k === undefined ? 'text-slate-800 dark:text-slate-100' : VERTEX_COLOURS[k].cls}`}>{l}</span>
+                <Sym>↦</Sym>
+                <Slot text={mp.vals[i] ? <span className={VERTEX_COLOURS[i].cls}>{mp.vals[i]}</span> as any : ''} active={cur === 0 && i === next}
+                  state={mp.done || mp.locked[i] ? 'ok' : bad && cur === 0 && i === next ? 'bad' : ''} />
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+
+      <div ref={cur === 1 ? stepRef : undefined} className={`[grid-area:test] scroll-mb-40 lg:border-l lg:pl-6 border-slate-100 dark:border-slate-700 min-w-0 ${bad && cur === 1 ? 'animate-shake' : ''}`}>
+          <StepLabel n={2} text="Test" on={cur === 1} done={ch.done} />
+          {ch.done ? (
+            <div className="text-4xl font-black tracking-tight text-emerald-600 dark:text-emerald-400 lg:mb-2">{ch.picked}</div>
+          ) : (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 lg:mb-2">
+              {ch.options.map((o, i) => {
+                const out = ch.out.includes(o), live = cur === 1 && !out;
+                return (
+                  <button key={o} disabled={!live} onClick={() => onKey(String(i + 1))}
+                    className={`h-12 rounded-xl font-black text-lg transition active:scale-95 flex items-center justify-center gap-1.5
+                      ${out ? 'bg-slate-100 dark:bg-slate-800 text-slate-300 dark:text-slate-600 line-through'
+                        : live ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 shadow border-2 border-fuchsia-300 dark:border-fuchsia-700 hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950/40'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-300 dark:text-slate-600'}`}>
+                    <span className="hidden md:inline text-[10px] font-bold text-slate-400 no-underline">{i + 1}</span>{o}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+      </div>
+      <div ref={cur === 2 ? stepRef : undefined} className={`[grid-area:proof] scroll-mb-40 lg:border-l lg:pl-6 border-slate-100 dark:border-slate-700 min-w-0 ${bad && cur === 2 ? 'animate-shake' : ''}`}>
+          <StepLabel n={3} text="Proof" on={cur === 2} done={pr.done} />
+          {pr.rows.length ? (
+            <div className="flex flex-col gap-3">
+              {pr.rows.map((r, j) => <ProofRowView key={j} q={q} r={r} c={c} active={cur === 2 && j === curRow} bad={bad && cur === 2 && j === curRow} askReasons={pr.askReasons} />)}
+              <div className={`mt-1 text-2xl font-serif ${pr.done ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                ∴ {q.statement} <span className="font-sans font-black text-xl">({ch.picked})</span>
+              </div>
+            </div>
+          ) : (
+            <div className="text-sm text-slate-300 dark:text-slate-600">One row for each letter of the test.</div>
+          )}
+      </div>
+    </div>
+  );
+};
+
 function instruction(s: TypingState): React.ReactNode {
   const p = s.parts[s.cur];
   if (!p || s.solved) return null;
   if (p.kind === 'mapping') return 'Type a letter for each corner.';
+  if (p.kind === 'choose') return <><span className="md:hidden">Which test? Tap it.</span><span className="hidden md:inline">Which test? Click it, or press 1, 2, 3 or 4.</span></>;
   if (p.kind === 'letters') return 'Type the three letters in matching order.';
   if (p.kind === 'test') return <>Type the test, e.g. SAS.{p.allowNone && <> Type <b>N</b> if there is not enough information.</>}</>;
   const cr = currentRow(s);
@@ -136,7 +295,11 @@ function instruction(s: TypingState): React.ReactNode {
       {REASON_KEYS.map(k => <span key={k.key}><b className="font-black text-indigo-600 dark:text-indigo-400">{k.key}</b> {k.label}</span>)}
     </span>
   );
-  if (cr?.row.prefilled) return 'Type the matching side or angle.';
+  if (cr?.row.prefilled) return cr.row.kind === 'A' ? 'Type the matching angle: three letters, corner in the middle.' : 'Type the matching side.';
+  if (cr?.row.tag === 'S') return 'Type a pair of equal sides: two letters each, like AB then XY.';
+  if (cr?.row.tag === 'H') return 'Type the pair of hypotenuses: the sides opposite the right angles.';
+  if (cr?.row.tag === 'R') return 'Type the pair of right angles: three letters each, corner in the middle.';
+  if (cr?.row.tag === 'A') return 'Type a pair of equal angles: three letters each, corner in the middle.';
   if (p.kind === 'fact') return p.expect === 'side' ? 'Type the pair of sides, like AB=XY.' : 'Type the pair of angles, like ABC=XYZ.';
   return 'Type a pair, like AB=XY or ABC=XYZ.';
 }
@@ -209,7 +372,8 @@ const CongruenceGame: React.FC<{ modeKey: string; level: Level; gameType: GameTy
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'Backspace' || e.key === '=' || /^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); handleKey(e.key); }
+      const digit = /^[1-4]$/.test(e.key) && qRef.current.input.kind === 'proof';   // 1-4 pick the test in proofs
+      if (e.key === 'Backspace' || e.key === '=' || /^[a-zA-Z]$/.test(e.key) || digit) { e.preventDefault(); handleKey(e.key); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -300,6 +464,7 @@ const CongruenceGame: React.FC<{ modeKey: string; level: Level; gameType: GameTy
   const left = Math.max(0, Math.ceil(timeLimit - elapsed));
   const keys = keypadKeys(typing, q);
   const inProof = typing.parts.length > 1;
+  const isProof = q.input.kind === 'proof';
 
   return (
     <div className="min-h-screen flex flex-col p-4 bg-slate-50 dark:bg-slate-900">
@@ -307,7 +472,7 @@ const CongruenceGame: React.FC<{ modeKey: string; level: Level; gameType: GameTy
         <div className="h-full bg-indigo-500 transition-all duration-300 ease-out" style={{ width: `${progress}%` }} />
       </div>
 
-      <div className="flex justify-between items-center mb-2 pt-6 mx-auto w-full max-w-4xl gap-3">
+      <div className={`flex justify-between items-center mb-2 pt-6 mx-auto w-full ${isProof ? 'max-w-6xl' : 'max-w-4xl'} gap-3`}>
         <button onClick={() => navigate('/9seal')} aria-label="Back to 9 SEAL menu"
           className="p-3 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-2xl font-black hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shadow-sm">
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
@@ -341,10 +506,12 @@ const CongruenceGame: React.FC<{ modeKey: string; level: Level; gameType: GameTy
         {gameType === 'TIME_ATTACK' ? `Time: ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : `Problem ${Math.min(session.correct + 1, target)} / ${target}`}
       </div>
 
-      <div className={`mx-auto w-full max-w-3xl bg-white dark:bg-slate-800 rounded-3xl shadow-xl p-5 sm:p-7 transition-shadow ${glow ? 'ring-4 ring-emerald-400/60' : ''}`}>
+      <div className={`mx-auto w-full ${isProof ? 'max-w-6xl' : 'max-w-3xl'} bg-white dark:bg-slate-800 rounded-3xl shadow-xl p-5 sm:p-7 transition-shadow ${glow ? 'ring-4 ring-emerald-400/60' : ''}`}>
         <p className="text-lg leading-relaxed text-slate-700 dark:text-slate-200 mb-3">{q.prompt}</p>
 
-        {q.showFigure !== false && (
+        {isProof && <ProofLayout key={typing.flash} q={q} typing={typing} bad={bad} onKey={handleKey} onFigureDown={onFigureDown} />}
+
+        {!isProof && q.showFigure !== false && (
           <div className="flex justify-center mb-4 bg-white rounded-2xl p-1 select-none [&_.cb-letter]:cursor-pointer [&_svg]:max-w-[520px] [&_svg]:w-full"
             onMouseDown={onFigureDown} onTouchStart={onFigureDown}
             role="img" aria-label="two congruent triangles"
@@ -359,7 +526,7 @@ const CongruenceGame: React.FC<{ modeKey: string; level: Level; gameType: GameTy
           </div>
         )}
 
-        <div key={typing.flash} className={`flex flex-col gap-4 items-start ${bad ? 'animate-shake' : ''}`}>
+        {!isProof && <div key={typing.flash} className={`flex flex-col gap-4 items-start ${bad ? 'animate-shake' : ''}`}>
           {typing.parts.map((p, i) => {
             if (i > typing.cur && !typing.solved) return null;
             const active = i === typing.cur && !typing.solved;
@@ -380,7 +547,7 @@ const CongruenceGame: React.FC<{ modeKey: string; level: Level; gameType: GameTy
               </div>
             );
           })}
-        </div>
+        </div>}
 
         <div className="mt-5 min-h-[1.5rem] text-center text-sm text-slate-400 dark:text-slate-500">{instruction(typing)}</div>
         {typing.message && <div className="mt-3 rounded-2xl px-4 py-2.5 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-center">{typing.message}</div>}
@@ -389,7 +556,7 @@ const CongruenceGame: React.FC<{ modeKey: string; level: Level; gameType: GameTy
 
       {/* phone keypad: only the keys that can be used right now */}
       {keys.length > 0 && (
-        <div className={`grid ${keys.length > 8 ? 'grid-cols-5' : 'grid-cols-4'} gap-1.5 w-full max-w-sm mx-auto mt-6 md:hidden`}>
+        <div className={`grid ${keys.length > 8 ? 'grid-cols-5' : 'grid-cols-4'} gap-1.5 w-full max-w-sm mx-auto mt-6 md:hidden ${isProof ? 'sticky bottom-0 py-2 bg-slate-50/95 dark:bg-slate-900/95' : ''}`}>
           {keys.map(k => (
             <button key={k} onClick={() => handleKey(k)}
               className={`h-14 flex items-center justify-center text-xl font-bold rounded-xl active:scale-95 transition-transform ${k === '=' ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400' : 'bg-white text-slate-800 shadow-sm border border-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 font-serif italic'}`}>
