@@ -133,9 +133,10 @@ const TestView: React.FC<{ p: Extract<Part, { kind: 'test' }>; q: CBQuestion; ac
 /* Each pair of matching corners gets its own colour as soon as it is mapped, in the diagram, the mapping
  * and the proof, so the corners left over stand out and AB = XY matches colour for colour. */
 const VERTEX_COLOURS = [
-  { cls: 'text-red-600 dark:text-red-400', hex: '#dc2626', tint: '#fee2e2' },
+  // no red or green: those read as wrong / right
   { cls: 'text-blue-600 dark:text-blue-400', hex: '#2563eb', tint: '#dbeafe' },
-  { cls: 'text-green-600 dark:text-green-400', hex: '#16a34a', tint: '#dcfce7' },
+  { cls: 'text-orange-600 dark:text-orange-400', hex: '#ea580c', tint: '#ffedd5' },
+  { cls: 'text-purple-600 dark:text-purple-400', hex: '#9333ea', tint: '#f3e8ff' },
 ];
 interface Colours { src: Record<string, number>; dst: Record<string, number> }
 function mappingColours(p: Extract<Part, { kind: 'mapping' }>): Colours {

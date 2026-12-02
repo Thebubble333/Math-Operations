@@ -78,7 +78,7 @@ export const CONGRUENCE_MODES: Record<string, ModeDef> = {
     },
   },
   proofs: {
-    title: 'Proofs', blurb: 'Mapping, test, then the proof.', icon: '≡', color: 'bg-fuchsia-500', roundLength: 10,
+    title: 'Proofs', blurb: 'Mapping, test, then the proof.', icon: '≡', color: 'bg-fuchsia-500', roundLength: 5,
     levels: {
       1: {
         name: 'Finish the pairs', summary: 'Mapping, test, then the first half of each pair is given.',
