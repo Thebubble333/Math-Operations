@@ -23,9 +23,9 @@ const saveLevel = (topic: string, l: Level) => { try { localStorage.setItem(LEVE
 const LEVEL_UP_ACCURACY = 80, LEVEL_UP_MIN_TIMED = 10;
 
 // single letters in a label (x, n, B) are maths, so they are set in serif italic
-// (but not the word "a", nor "A" starting a sentence)
+// (but not the word "a", nor "A" starting a sentence), including the x in 4x
 const Mathy: React.FC<{ text: string }> = ({ text }) => {
-  const bits = text.split(/((?<![\w'’])[A-Zb-z](?![\w'’]))/);
+  const bits = text.split(/((?<![\w'’])[A-Zb-z](?![\w'’])|(?<=\d)[b-z](?![\w'’]))/);
   const word = (t: string, i: number) => t === 'A' && /(^|[.!?]\s+)$/.test(bits[i - 1]) && /^\s+[a-z]/.test(bits[i + 1] || '');
   return <>{bits.map((t, i) => (/^[A-Zb-z]$/.test(t) && !word(t, i) ? <span key={i} className="font-serif italic">{t}</span> : <React.Fragment key={i}>{t}</React.Fragment>))}</>;
 };
@@ -347,7 +347,7 @@ const TypedPartsGame: React.FC<{ topicKey: string; level: Level; gameType: GameT
         <p className="text-lg leading-relaxed text-slate-700 dark:text-slate-200 mb-3 text-center"><Mathy text={q.prompt} /></p>
 
         {svg && (
-          <div className="flex justify-center mb-4 bg-white rounded-2xl p-1 select-none [&_svg]:max-w-[560px] [&_svg]:w-full"
+          <div className="flex justify-center mb-4 bg-white rounded-2xl p-1 select-none [&_svg]:max-w-[560px] [&_svg]:w-full [&_svg]:h-auto"
             onMouseDown={onFigureDown} onTouchStart={onFigureDown}
             role="img" aria-label={q.figureLabel || 'diagram'}
             dangerouslySetInnerHTML={{ __html: svg }} />

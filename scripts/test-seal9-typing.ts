@@ -7,7 +7,7 @@ import { generateDijkstra, routeLength, layoutProblems, Edge } from '../utils/di
 import { SEAL9_TOPICS } from '../components/seal9Topics';
 import { TEST_LEVEL_ITEMS, TEST_KINDS, TEST_GROUPS, simTestsDeck, FIND_LEVEL_ITEMS, FIND_KINDS, TestKind, FindKind, Tri as SimTri, SFig, layoutProblems as simLayoutProblems } from '../utils/similarBank';
 import { ANGLE_LEVEL_ITEMS, ANGLE_TYPES, arcRadius, layoutProblems as anglesLayoutProblems, Fig as AngleFig, Seg as AngleSeg } from '../utils/angleBank';
-import { CHORD_LEVEL_ITEMS, CHORD_TYPES, CIRCLE_LEVEL_ITEMS, CIRCLE_TYPES, CArc, CFig, layoutProblems as circLayoutProblems, arcRadius as circArcRadius } from '../utils/circleBank';
+import { CHORD_LEVEL_ITEMS, CHORD_TYPES, CIRCLE_LEVEL_ITEMS, CIRCLE_TYPES, CArc, CFig, layoutProblems as circLayoutProblems, arcRadiusOf as circArcRadiusOf } from '../utils/circleBank';
 
 let checks = 0, failures = 0;
 const fail = (msg: string) => { failures++; if (failures <= 25) console.log('FAIL', msg); };
@@ -567,8 +567,11 @@ type SP = [number, number];
 const dst = (a: SP, b: SP) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const rel = (a: number, b: number) => Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b), 1e-9);
 
+/** The drawing with the italic letters inside a label joined back up (still one label). */
+const plain = (svg: string) => svg.replace(/<\/?tspan[^>]*>/g, '');
 /** Read the drawing: every label clear of every line and of every other label. */
 function svgLabelsClear(svg: string, tag: string, wantLabels: number, wantLines: number) {
+  svg = plain(svg);
   const num = (s: string, k: string) => Number(s.match(new RegExp(`${k}="(-?[\\d.]+)"`))![1]);
   const lines = [...svg.matchAll(/<line [^>]*>/g)].map(m => m[0])
     .map(l => ({ a: [num(l, 'x1'), num(l, 'y1')] as SP, b: [num(l, 'x2'), num(l, 'y2')] as SP }));
@@ -961,7 +964,7 @@ for (const [key, items, types] of [['chords', CHORD_LEVEL_ITEMS, CHORD_TYPES], [
         const v = s.unknown ? ans[s.text] : evalExpr(s.text, x);
         ok(Number.isFinite(v) && v > 0, `${tag}: side label ${s.text} has no value`);
         known.push({ a: s.a, b: s.b, v, name: s.text });
-        ok(q.svg!.includes(`>${s.text}</text>`), `${tag}: label ${s.text} not drawn`);
+        ok(plain(q.svg!).includes(`>${s.text}</text>`), `${tag}: label ${s.text} not drawn`);
       }
       for (const m of q.prompt.matchAll(/\b([A-Z])([A-Z]) = (\d+) cm/g)) known.push({ a: P[m[1]], b: P[m[2]], v: Number(m[3]), name: m[1] + m[2] });
       proportional(known, tag);
@@ -977,10 +980,10 @@ for (const [key, items, types] of [['chords', CHORD_LEVEL_ITEMS, CHORD_TYPES], [
         const size = arcSize(c);
         const want = c.unknown ? ans[c.text.replace('°', '')] : evalExpr(c.text, x);
         ok(Number.isFinite(want) && Math.abs(size - want) < 1e-6, `${tag}: angle labelled ${c.text} measures ${size.toFixed(2)}° (should be ${want}°)`);
-        ok(q.svg!.includes(`>${c.text}</text>`), `${tag}: label ${c.text} not drawn`);
+        ok(plain(q.svg!).includes(`>${c.text}</text>`), `${tag}: label ${c.text} not drawn`);
         ok(!!c.reflex === size > 180, `${tag}: ${c.text} reflex flag does not match its size`);
         for (const p of [c.p1, c.p2]) {
-          const u = sub(p, c.at), k = (circArcRadius(size) + 10) / len(u);
+          const u = sub(p, c.at), k = (circArcRadiusOf(c) + 10) / len(u);
           const far: Pt = [c.at[0] + u[0] * k, c.at[1] + u[1] * k];
           ok(f.segs.some(s => distToSeg(c.at, s) < 1e-6 && distToSeg(far, s) < 1e-6), `${tag}: an arm of ${c.text} is not a drawn line`);
         }
@@ -994,6 +997,18 @@ for (const [key, items, types] of [['chords', CHORD_LEVEL_ITEMS, CHORD_TYPES], [
             const onArm = a1 < 1 || a2 < 1;
             ok(c.reflex ? inShort || onArm : !inShort, `${tag}: a line runs through the angle ${c.text}`);
           }
+        }
+        // the label sits inside its angle and nearest its own corner: every other lettered or
+        // marked corner is clearly further away, so it cannot be read as that corner's angle
+        const esc = c.text.replace(/[()+]/g, ch => '\\' + ch);
+        const lm = plain(q.svg!).match(new RegExp(`<text x="(-?[\\d.]+)" y="(-?[\\d.]+)"[^>]*>${esc}</text>`));
+        if (lm) {
+          const at: Pt = [Number(lm[1]), Number(lm[2])], own = len(sub(at, c.at));
+          if (!c.reflex) ok(Math.abs(angleAt(c.at, c.p1, at) + angleAt(c.at, at, c.p2) - short) < 1e-6, `${tag}: label ${c.text} is outside its angle`);
+          const others = [...Object.values(P), ...f.arcs.map(d => d.at)].filter(p => len(sub(p, c.at)) > 1 && !f.rights.some(r => len(sub(r.at, p)) < 1))   // a right-angle mark shows its own angle
+            .filter(p => f.segs.some(s => len(sub(s.a, p)) < 1 || len(sub(s.b, p)) < 1));    // O part-way along a diameter is not a corner
+          ok(others.every(p => len(sub(p, at)) > own * 1.1), `${tag}: label ${c.text} is as near another corner as its own`);
+          ok(own < 75, `${tag}: label ${c.text} is ${own.toFixed(0)}px from its corner`);
         }
       }
       f.arcs.forEach((c, i) => f.arcs.forEach((d, j) => { if (j > i) ok(len(sub(c.at, d.at)) > 1, `${tag}: two angles marked at one point`); }));
