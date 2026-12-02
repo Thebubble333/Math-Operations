@@ -995,6 +995,25 @@ const CongruenceBank = (function (global) {
     }
   };
 
+  // Mapping, then the test (multiple choice), then one row per letter of the test (S, A, S...).
+  // Level 1: separate triangles only turned, first half of each pair given. Level 2: turned and flipped.
+  // Level 3: shared sides and corners, with a reason after each pair.
+  BUILDERS['guided-proof'] = function (rng, o) {
+    const base = o.difficulty >= 3 ? makeShared(rng, { config: o.config, test: o.test })
+      : makePair(rng, { test: o.test || rng.pick(TESTS), difficulty: o.difficulty, style: o.style || (o.difficulty <= 1 ? rng.pick(['values', 'ticks']) : rng.pick(['ticks', 'ticks', 'values'])) });
+    const rows = base.facts.map(f => factRow(f, base.mapping));
+    return common('guided-proof', 'test', rng, o, base, {
+      title: 'Congruence proof',
+      prompt: `Prove ${triName(base.tri1)} ${EQUIV} ${triName(base.tri2)}.`,
+      input: { kind: 'proof', mapping: { rows: base.tri1, choices: base.tri2.slice().sort() }, options: TESTS.slice(),
+        prefillLeft: o.difficulty <= 1, askReasons: base.kind === 'shared', reasonOptions: REASON_OPTIONS },
+      answer: { mapping: base.mapping, pairs: rows, test: base.test, tests: base.validTests },
+      explanation: base.tri1.map(l => `${l} ${MAPSTO} ${base.mapping[l]}`).join(', ') + '. ' +
+        rows.map(r => `${r.left} = ${r.right} (${r.reasonText})`).join('; ') +
+        `. ∴ ${triName(base.tri1)} ${EQUIV} ${triName(base.tri2)} (${base.test}).` + positionNote(base) + alternativesNote(base)
+    });
+  };
+
   function positionNote(base) {
     if (base.test !== 'AAS') return '';
     const sd = base.facts.find(f => f.el.t === 'side'), angs = base.facts.filter(f => f.el.t === 'angle');
@@ -1278,6 +1297,11 @@ const CongruenceBank = (function (global) {
     if (kind === 'test') return checkTest(q, resp);
     if (kind === 'pairs') return checkPairs(q, resp);
     if (kind === 'fact') return checkFact(q, resp);
+    if (kind === 'proof') {
+      const a = checkMapping(q, resp.mapping || {});
+      const b = checkPairs(q, { pairs: resp.pairs || [], test: resp.test });
+      return { correct: a.correct && b.correct, mapping: a, pairs: b };
+    }
     if (kind === 'steps') {
       const a = checkMapping(q, resp.mapping || {});
       const b = checkPairs(q, { pairs: resp.pairs || [] });
@@ -1300,7 +1324,8 @@ const CongruenceBank = (function (global) {
     'choose-test': { family: 'test', label: 'Choose the test', difficulties: [1, 2, 3] },
     'write-pairs': { family: 'test', label: 'Write out the matching pairs', difficulties: [1, 2, 3] },
     'missing-fact': { family: 'test', label: 'What else is needed?', difficulties: [2, 3] },
-    'full-proof': { family: 'test', label: 'Full proof (shared sides)', difficulties: [3] }
+    'full-proof': { family: 'test', label: 'Full proof (shared sides)', difficulties: [3] },
+    'guided-proof': { family: 'test', label: 'Proof: mapping, test, then the pairs', difficulties: [1, 2, 3] }
   };
 
   function generate(type, opts) {
@@ -1333,7 +1358,7 @@ const CongruenceBank = (function (global) {
     renderSVG: renderSVG,
     check: check, checkMapping: checkMapping, checkMappingRow: checkMappingRow, checkLetters: checkLetters,
     checkTest: checkTest, checkPair: checkPair, checkPairs: checkPairs, checkFact: checkFact, poolHas: poolHas,
-    classifyFacts: classifyFacts, VALID_TESTS: VALID_TESTS,
+    classifyFacts: classifyFacts, VALID_TESTS: VALID_TESTS, elKey: elKey,
     // lower-level building blocks, for custom question types
     _internal: { makeRng: makeRng, makePair: makePair, makeShared: makeShared, genScalene: genScalene, genRight: genRight, goodTriangle: goodTriangle, VERTEX_RECTS: VERTEX_RECTS }
   };

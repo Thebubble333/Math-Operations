@@ -16,18 +16,27 @@
 import CB, { CBQuestion } from './congruenceBank';
 
 export type Stage = 'left' | 'right' | 'reason' | 'done';
+export type Tag = 'S' | 'A' | 'R' | 'H';
 export interface Row {
   left: string; right: string; reason: string; stage: Stage;
   prefilled: boolean;
   kind: 'S' | 'A' | null;      // what the student is writing: side or angle (null = not known yet)
   engineKind: string | null;   // kind passed to the checker (S, A, R, H, or null = infer)
+  tag?: Tag;                   // proof rows: the letter of the test this row stands for (fixes side or angle)
+  key?: string;                // proof rows: the pair this row holds, once it is done
 }
 export interface MappingPart { kind: 'mapping'; rows: string[]; choices: string[]; vals: string[]; locked: boolean[]; done: boolean; proposed?: Record<string, string> }
 export interface LettersPart { kind: 'letters'; prefix: string; choices: string[]; vals: string[]; locked: boolean[]; done: boolean }
 export interface TestPart { kind: 'test'; allowNone: boolean; buf: string; done: boolean }
-export interface PairsPart { kind: 'pairs'; rows: Row[]; askReasons: boolean; done: boolean; order: number[] }
+/** Multiple choice: click an option or press 1-4. A wrong option is greyed out. */
+export interface ChoosePart { kind: 'choose'; options: string[]; out: string[]; picked: string; done: boolean }
+export interface PairsPart {
+  kind: 'pairs'; rows: Row[]; askReasons: boolean; done: boolean; order: number[];
+  test?: string;               // proof parts: the test chosen, which sets the rows (S, A, S...)
+  prefillLeft?: boolean;       // proof parts: give the first half of each pair
+}
 export interface FactPart { kind: 'fact'; row: Row; expect: 'side' | 'angle'; done: boolean }
-export type Part = MappingPart | LettersPart | TestPart | PairsPart | FactPart;
+export type Part = MappingPart | LettersPart | TestPart | ChoosePart | PairsPart | FactPart;
 
 export interface TypingState {
   parts: Part[];
@@ -72,6 +81,7 @@ const NAMED = new Set([
   'from-same-triangle', 'shared-should-stay', 'shared-should-swap', 'shared-swapped', 'alphabetical',
   'letters-order', 'true-but-not-marked', 'ambiguous-angle', 'same-triangle', 'type-mismatch', 'duplicate',
   'asa', 'ssa', 'aaa', 'already-marked', 'other-test', 'test-order', 'none-wrong', 'not-enough', 'rhs-sas',
+  'not-right-angle', 'not-hypotenuse', 'proves-other',
 ]);
 
 // ---------------------------------------------------------------- building
@@ -107,6 +117,11 @@ export function createTyping(q: CBQuestion): TypingState {
     const row = emptyRow(); row.engineKind = q.answer.pair.kind;
     parts = [{ kind: 'fact', row, expect, done: false }];
   } else if (inp.kind === 'steps') parts = [mappingPart(inp.steps[0], q), pairsPart(inp.steps[1]), testPart(inp.steps[2].options)];
+  else if (inp.kind === 'proof') parts = [
+    mappingPart(inp.mapping, q),
+    { kind: 'choose', options: inp.options, out: [], picked: '', done: false },
+    { kind: 'pairs', rows: [], askReasons: !!inp.askReasons, done: false, order: [], prefillLeft: !!inp.prefillLeft },
+  ];
   return { parts, cur: 0, misses: parts.map(() => 0), message: '', reveal: '', solved: false, wrongCount: 0, flash: 0, flashKind: null };
 }
 
@@ -141,6 +156,12 @@ export function revealText(q: CBQuestion, p: Part): string {
   if (p.kind === 'mapping') return p.rows.map(l => `${l} ↦ ${q.answer.mapping[l]}`).join(',  ');
   if (p.kind === 'letters') return `${p.prefix}${q.answer.letters}`;
   if (p.kind === 'test') return q.answer.test === 'NONE' ? 'N (not enough information)' : q.answer.test;
+  if (p.kind === 'choose') return q.answer.test;
+  if (p.kind === 'pairs' && p.test) {
+    const i = curRowIndex(p), f = i < 0 ? null : proofPlan(q, p)?.[i];
+    if (!f) return '';
+    return `${f.left} = ${f.right}${p.askReasons ? ` (${f.reasonText})` : ''}`;
+  }
   if (p.kind === 'pairs') return q.facts.map((f: any) => `${f.left} = ${f.right}${p.askReasons ? ` (${f.reasonText})` : ''}`).join(';  ');
   const a = q.answer.accept[0];
   return `${a.left} = ${a.right}`;
@@ -157,16 +178,63 @@ export function currentRow(s: TypingState): { row: Row; index: number } | null {
 }
 const rowResp = (r: Row, withReason: boolean) => ({ left: r.left, right: r.right, kind: r.engineKind, reason: withReason && r.reason ? r.reason : undefined });
 const clearRow = (r: Row) => {
-  r.right = ''; r.reason = '';
+  r.right = ''; r.reason = ''; delete r.key;
   if (r.prefilled) { r.stage = 'right'; return; }
-  r.left = ''; r.kind = null; r.stage = 'left';
+  r.left = ''; r.stage = 'left';
+  if (!r.tag) r.kind = null;
 };
+
+// ---------------------------------------------------------------- proof rows (one per letter of the test)
+export const testTags = (test: string): Tag[] => (test === 'RHS' ? ['R', 'H', 'S'] : test.split('')) as Tag[];
+const rightVertex = (q: CBQuestion): string | null => {
+  const f = (q.pool || []).find((x: any) => x.kind === 'R');
+  return f ? f.leftEl.v : null;
+};
+/** Can this known pair go in a row for this letter of the test? */
+function fits(tag: Tag, f: any, rv: string | null): boolean {
+  if (tag === 'R') return f.kind === 'R';
+  if (tag === 'A') return f.leftEl.t === 'angle';
+  if (tag === 'H') return f.leftEl.t === 'side' && !!rv && !f.leftEl.p.includes(rv);
+  return f.leftEl.t === 'side';
+}
+/** A known pair for every row that keeps the rows already done and proves the chosen test
+ *  (the marked pairs first, then anything else that is known). null if the rows done so far can't be finished. */
+export function proofPlan(q: CBQuestion, p: PairsPart): any[] | null {
+  const rv = rightVertex(q), pool: any[] = q.pool || [];
+  const marked = q.facts.map((f: any) => pool.find(x => CB.elKey(x.leftEl) === CB.elKey(f.leftEl)) || f);
+  for (const src of [marked, pool]) {
+    const out: any[] = [], used = new Set<string>();
+    const go = (i: number): boolean => {
+      if (i === p.rows.length) return CB.classifyFacts(out.map(f => ({ kind: f.kind, el: f.leftEl }))) === p.test;
+      const r = p.rows[i];
+      for (const f of src) {
+        const k = CB.elKey(f.leftEl);
+        if (used.has(k) || !fits(r.tag!, f, rv) || (r.key && r.key !== k)) continue;
+        used.add(k); out.push(f);
+        if (go(i + 1)) return true;
+        out.pop(); used.delete(k);
+      }
+      return false;
+    };
+    if (go(0)) return out;
+  }
+  return null;
+}
+function buildProofRows(q: CBQuestion, p: PairsPart, test: string) {
+  p.test = test;
+  p.rows = testTags(test).map(t => ({ left: '', right: '', reason: '', stage: 'left' as Stage, prefilled: false,
+    kind: (t === 'S' || t === 'H' ? 'S' : 'A') as 'S' | 'A', engineKind: t, tag: t }));
+  if (!p.prefillLeft) return;
+  const plan = proofPlan(q, p);
+  if (plan) p.rows.forEach((r, i) => { r.left = String(plan[i].left).replace('∠', ''); r.prefilled = true; r.stage = 'right'; });
+}
 
 /** Typing a letter or "=" into a row. Returns 'complete' when both sides are in. */
 function typeIntoRow(s: TypingState, q: CBQuestion, r: Row, key: string, expect: 'side' | 'angle' | null): PressResult | 'complete' {
   const letters = figureLetters(q);
   if (r.stage === 'left') {
     if (key === '=') {
+      if (r.tag) return reject(s);   // proof rows know side or angle, so "=" comes by itself
       const n = r.left.length;
       if (n === 0 || (expect === 'side' && n !== 2) || (expect === 'angle' && n === 2)) return reject(s);
       r.kind = n === 2 ? 'S' : 'A'; r.stage = 'right'; return { state: s, event: 'typed' };
@@ -233,6 +301,18 @@ function checkPairsRow(s: TypingState, q: CBQuestion, p: PairsPart, i: number): 
   const done = p.order.filter(j => j !== i).map(j => rowResp(p.rows[j], false));
   const res = CB.checkPairs(q, { pairs: [...done, rowResp(r, false)] });
   const rr = res.rows[res.rows.length - 1];
+  if (rr.status === 'correct' && r.tag) {
+    // the pair is right, but is it the right KIND of pair for this row of the test?
+    const pf = (q.pool || []).find((f: any) => CB.elKey(f.leftEl) === rr.key);
+    const rv = rightVertex(q);
+    const code = r.tag === 'R' && pf?.kind !== 'R' ? 'not-right-angle'
+      : r.tag === 'H' && pf && rv && pf.leftEl.p.includes(rv) ? 'not-hypotenuse' : '';
+    if (code) {
+      clearRow(r);
+      return wrong(s, q, code, code === 'not-right-angle' ? 'This row is for the pair of right angles.' : 'The hypotenuse is the side opposite the right angle.');
+    }
+    r.key = rr.key;
+  }
   if (rr.status === 'correct') {
     if (p.askReasons) { r.stage = 'reason'; s.message = ''; return { state: s, event: 'typed' }; }
     return finishRow(s, q, p, i);
@@ -248,7 +328,9 @@ function finishRow(s: TypingState, q: CBQuestion, p: PairsPart, i: number): Pres
   p.rows[i].stage = 'done';
   p.order = [...p.order.filter(j => j !== i), i];
   s.message = '';
+  if (p.test) { s.misses[s.cur] = 0; s.reveal = ''; }   // proof rows: 3 tries per row before the answer shows
   if (p.rows.some(r => r.stage !== 'done')) return { state: s, event: 'typed' };
+  if (p.test) return finishProof(s, q, p);
   // all three rows are in: do they prove a test BY POSITION?
   const res = CB.checkPairs(q, { pairs: p.order.map(j => rowResp(p.rows[j], p.askReasons)) });
   if (res.correct) return partDone(s);
@@ -260,6 +342,47 @@ function finishRow(s: TypingState, q: CBQuestion, p: PairsPart, i: number): Pres
   p.order = p.order.filter(j => j !== clear);
   const code = cls === 'ASA' ? 'asa' : cls === 'SSA' ? 'ssa' : cls === 'AAA' ? 'aaa' : 'wrong-test';
   return wrong(s, q, code, res.messages[0]);
+}
+
+/** All rows of a proof are in: do they prove the chosen test BY POSITION? If not, clear the row at fault. */
+function finishProof(s: TypingState, q: CBQuestion, p: PairsPart): PressResult {
+  const res = CB.checkPairs(q, { pairs: p.rows.map(r => rowResp(r, p.askReasons)), test: p.test });
+  if (res.correct) return partDone(s);
+  const cls: string = res.classification || '';
+  const idx = p.rows.map((_, j) => j);
+  const sideRows = idx.filter(j => p.rows[j].kind === 'S'), angleRows = idx.filter(j => p.rows[j].kind === 'A');
+  let first: number[] = [];
+  if (cls === 'ASA') first = sideRows;                       // the side sits between the angles
+  else if (p.test === 'SAS') {                               // the angle is not between the sides
+    const v = (p.rows[angleRows[0]].key || '').split(':')[1];
+    first = [...sideRows.filter(j => !(p.rows[j].key || '').slice(2).includes(v)), ...angleRows];
+  }
+  const tryOrder = [...first, ...p.order.slice().reverse()].filter((j, k, a) => a.indexOf(j) === k && !p.rows[j].prefilled);
+  // clear the first row that leaves something that can still be finished; if none, start the rows again
+  let clear = tryOrder.find(j => {
+    const t: PairsPart = JSON.parse(JSON.stringify(p));
+    clearRow(t.rows[j]);
+    return proofPlan(q, t) !== null;
+  });
+  const toClear = clear !== undefined ? [clear] : idx;
+  toClear.forEach(j => clearRow(p.rows[j]));
+  p.order = p.order.filter(j => !toClear.includes(j));
+  const code = cls === 'ASA' ? 'asa' : cls === 'SSA' ? 'ssa' : cls === 'AAA' ? 'aaa' : CB.VALID_TESTS.includes(cls) ? 'proves-other' : 'wrong-test';
+  return wrong(s, q, code, res.messages[0]);
+}
+
+/** Multiple-choice test: right moves on and sets up the proof rows; wrong greys that option out. */
+function checkChoose(s: TypingState, q: CBQuestion, p: ChoosePart, opt: string): PressResult {
+  const r = CB.checkTest(q, opt);
+  if (r.correct) {
+    p.picked = opt;
+    const next = s.parts[s.cur + 1];
+    if (next && next.kind === 'pairs') buildProofRows(q, next, opt);
+    return partDone(s);
+  }
+  p.out.push(opt);
+  const rhsSas = q.answer.test === 'SAS' && opt === 'RHS' && q.facts.some((f: any) => f.kind === 'R');
+  return wrong(s, q, rhsSas ? 'rhs-sas' : 'wrong-test', r.message);
 }
 
 function checkReason(s: TypingState, q: CBQuestion, p: PairsPart, i: number): PressResult {
@@ -328,12 +451,19 @@ export function press(state: TypingState, q: CBQuestion, rawKey: string): PressR
     return { state: s, event: 'typed' };
   }
 
+  if (p.kind === 'choose') {
+    if (key === 'Backspace') return { state, event: 'none' };
+    const i = '1234'.indexOf(key);
+    if (i < 0 || i >= p.options.length || p.out.includes(p.options[i])) return reject(s);
+    return checkChoose(s, q, p, p.options[i]);
+  }
+
   // pairs or fact: one row at a time
   const cr = currentRow(s)!;
   const r = cr.row;
   if (key === 'Backspace') {
     if (r.stage === 'right' && r.right) r.right = r.right.slice(0, -1);
-    else if (r.stage === 'right' && !r.prefilled) { r.stage = 'left'; r.kind = null; r.left = r.left.slice(0, -1); }
+    else if (r.stage === 'right' && !r.prefilled) { r.stage = 'left'; if (!r.tag) r.kind = null; r.left = r.left.slice(0, -1); }
     else if (r.stage === 'left') r.left = r.left.slice(0, -1);
     return { state: s, event: 'typed' };
   }
@@ -343,7 +473,7 @@ export function press(state: TypingState, q: CBQuestion, rawKey: string): PressR
     r.reason = reason;
     return checkReason(s, q, p, cr.index);
   }
-  const expect = p.kind === 'fact' ? p.expect : r.prefilled ? (r.kind === 'S' ? 'side' : 'angle') : null;
+  const expect = p.kind === 'fact' ? p.expect : r.prefilled || r.tag ? (r.kind === 'S' ? 'side' : 'angle') : null;
   const t = typeIntoRow(s, q, r, key, expect);
   if (t !== 'complete') return t;
   return p.kind === 'fact' ? checkFactPart(s, q, p) : checkPairsRow(s, q, p, cr.index);
@@ -353,11 +483,14 @@ export function press(state: TypingState, q: CBQuestion, rawKey: string): PressR
 export function keypadKeys(s: TypingState, q: CBQuestion): string[] {
   const p = s.parts[s.cur];
   if (!p || s.solved) return [];
+  // proofs: letters already used in the mapping drop off the keypad, like the colours in the diagram
+  if (p.kind === 'mapping' && q.input.kind === 'proof') return p.choices.filter(c => !p.vals.includes(c)).sort();
   if (p.kind === 'mapping' || p.kind === 'letters') return p.choices.slice().sort();
   if (p.kind === 'test') return p.allowNone ? ['S', 'A', 'R', 'H', 'N'] : ['S', 'A', 'R', 'H'];
+  if (p.kind === 'choose') return [];   // the option buttons are the keypad
   const cr = currentRow(s);
   if (cr && cr.row.stage === 'reason') return REASON_KEYS.map(k => k.key);
-  return [...figureLetters(q), '='];
+  return cr?.row.tag ? figureLetters(q) : [...figureLetters(q), '='];
 }
 
 /** How the element is shown: ∠ in front once we know it is an angle. */
