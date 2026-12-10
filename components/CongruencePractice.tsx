@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ClassReport } from './ClassLink';
 import { useNavigate, useParams } from 'react-router-dom';
 import { GameType } from '../types';
 import { CBQuestion } from '../utils/congruenceBank';
@@ -410,6 +411,7 @@ const CongruenceGame: React.FC<{ modeKey: string; level: Level; gameType: GameTy
           <span className="inline-block mt-2 mb-6 px-3 py-1 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 text-xs font-bold uppercase tracking-widest rounded-full">
             {mode.title} · Level {level}
           </span>
+          <ClassReport result={{ page: `9seal/congruence/${modeKey}`, pageTitle: mode.title, level, roundType: gameType, correct: session.correct, attempts: session.attempts, accuracy, pace: qpm, paceUnit: 'QPM', seconds: secs, bestStreak: session.best, startedAt: session.start, finishedAt: session.end, slips }} />
           <div className="grid grid-cols-2 gap-4 mb-6">
             <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-3xl col-span-2 flex justify-between items-center px-8">
               <div className="text-left">
