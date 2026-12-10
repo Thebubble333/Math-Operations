@@ -1,4 +1,5 @@
 import React from 'react';
+import { ClassReport } from './ClassLink';
 import { GameMode, CurrentStats } from '../types';
 
 interface SummaryScreenProps {
@@ -78,6 +79,7 @@ const SummaryScreen: React.FC<SummaryScreenProps> = ({
             <p className="text-[11px] uppercase font-black text-slate-400 tracking-widest">{currentDate}</p>
           </div>
         </div>
+        <ClassReport result={{ page: `mode/${mode}`, pageTitle: getModeName(mode), roundType: session.gameType, correct: session.correctCount, attempts: session.totalAttempts, accuracy, pace: session.qpm, paceUnit: 'QPM', seconds: timeElapsed, startedAt: session.startTime || session.endTime!, finishedAt: session.endTime! }} />
 
         <div className="grid grid-cols-2 gap-4 mb-8">
           <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-3xl col-span-2 flex justify-between items-center px-8">

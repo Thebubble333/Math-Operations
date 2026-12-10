@@ -11,6 +11,7 @@ import Methods12Menu from './components/Methods12Menu';
 import Spec11Menu from './components/Spec11Menu';
 import CustomGameMenu from './components/CustomGameMenu';
 import SummaryScreen from './components/SummaryScreen';
+import { flushOutbox } from './utils/classLink';
 import ActiveGame from './components/ActiveGame';
 import DevTools from './components/DevTools';
 import FractionSimplifierGame from './components/FractionSimplifierGame';
@@ -90,6 +91,9 @@ const App: React.FC = () => {
   const hasErrorOnCurrent = useRef(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Send any class results that were saved while offline
+  useEffect(() => { void flushOutbox(); }, []);
 
   // Persistence Effects
   useEffect(() => {

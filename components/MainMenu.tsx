@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GameMode, GameStats, GameType } from '../types';
 import { GAME_MODES, GameCategory, getModesByCategory } from '../config/gameModes';
+import { ClassButton } from './ClassLink';
 
 interface MainMenuProps {
   stats: GameStats;
@@ -39,7 +40,8 @@ const MainMenu: React.FC<MainMenuProps> = ({
   const essentialSkills = getModesByCategory(GameCategory.ESSENTIAL);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-slate-50 dark:bg-slate-900 transition-colors">
+    <div className="relative min-h-screen flex flex-col items-center justify-center p-6 pt-14 sm:pt-6 bg-slate-50 dark:bg-slate-900 transition-colors">
+      <ClassButton />
       <div className="mb-8 text-center">
         <h1 className="text-6xl font-black tracking-tighter mb-2 text-indigo-600 dark:text-indigo-400 italic">
           MATHFLOW

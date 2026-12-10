@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ClassReport } from './ClassLink';
 import { useNavigate, useParams } from 'react-router-dom';
 import { GameType } from '../types';
 import { TPQuestion, TypingState, Part, PressResult, createTyping, press, choose, choiceMatches, keypadKeys, showPath, showAnswer, spellings, SIMPLIFY_ASK } from '../utils/typedParts';
@@ -242,6 +243,7 @@ const TypedPartsGame: React.FC<{ topicKey: string; level: Level; gameType: GameT
           <span className="inline-block mt-2 mb-6 px-3 py-1 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 text-xs font-bold uppercase tracking-widest rounded-full">
             {topic.title} · Level {level}
           </span>
+          <ClassReport result={{ page: `9seal/skill/${topicKey}`, pageTitle: topic.title, level, roundType: gameType, correct: session.correct, attempts: session.attempts, accuracy, pace, paceUnit: paceLabel, seconds: secs, bestStreak: session.best, done: session.done, startedAt: session.start, finishedAt: session.end, slips }} />
           <div className="grid grid-cols-2 gap-4 mb-6">
             <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-3xl col-span-2 flex justify-between items-center px-8">
               <div className="text-left">
