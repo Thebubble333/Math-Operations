@@ -24,6 +24,20 @@ function Get-ClassConfig([string]$DataDir) {
     return $cfg
 }
 
+# The MathFlow site, which publishes the list of activities a class code can be locked to.
+# config.json can name another address with "site" (for testing).
+$DefaultSiteUrl = 'https://thebubble333.github.io/Math-Operations/'
+
+function Get-ClassActivities($Config) {
+    $site = $DefaultSiteUrl
+    if ($Config.PSObject.Properties['site'] -and $Config.site) { $site = [string]$Config.site }
+    if ($site -notmatch '/$') { $site += '/' }
+    try { $r = Invoke-RestMethod -Uri ($site + 'class-activities.json') -Method Get }
+    catch { throw "Could not load the activity list from $site. Check the internet, or start an open class code without -Activity." }
+    if ($r -is [string]) { $r = $r | ConvertFrom-Json }
+    return @($r.activities)
+}
+
 function Invoke-ClassLink($Config, [hashtable]$Body) {
     $Body.key = $Config.key
     $bytes = [Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Depth 6 -Compress))

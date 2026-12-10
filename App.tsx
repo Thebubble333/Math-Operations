@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import 'katex/dist/katex.min.css';
 import { GameMode, GameStats, CurrentStats, MathProblem, GraphConfig, GameType, FeedbackToken } from './types';
 import { generateProblem } from './utils/gameLogic';
@@ -12,6 +12,8 @@ import Spec11Menu from './components/Spec11Menu';
 import CustomGameMenu from './components/CustomGameMenu';
 import SummaryScreen from './components/SummaryScreen';
 import { flushOutbox } from './utils/classLink';
+import { ClassActivityHome, useLockedActivity } from './components/ClassLink';
+import { activityMode, pathInActivity } from './utils/classActivities';
 import ActiveGame from './components/ActiveGame';
 import DevTools from './components/DevTools';
 import FractionSimplifierGame from './components/FractionSimplifierGame';
@@ -33,6 +35,9 @@ const TARGET_PROBLEMS = 20;
 
 const App: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  // a class code locked to one activity: only that activity is shown and recorded
+  const classActivity = useLockedActivity();
   // Persistence
   const [mode, setMode] = useState<GameMode>(GameMode.NONE);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -79,6 +84,7 @@ const App: React.FC = () => {
   // Global Game Settings (Fixed vs Time)
   const [globalGameType, setGlobalGameType] = useState<GameType>('FIXED_PROBLEMS');
   const [globalTimeLimit, setGlobalTimeLimit] = useState<number>(180); // Default 3 mins
+  useEffect(() => { if (classActivity) setGlobalGameType(classActivity.roundType); }, [classActivity]);
 
   // Custom Game State
   const [customModes, setCustomModes] = useState<GameMode[]>([]);
@@ -231,6 +237,7 @@ const App: React.FC = () => {
     setLastPartialFeedback(null);
     setSession({
       combo: 0,
+      bestStreak: 0,
       qpm: 0,
       correctCount: 0,
       totalAttempts: 0,
@@ -310,6 +317,7 @@ const App: React.FC = () => {
       return {
         ...prev,
         combo: newCombo,
+        bestStreak: Math.max(prev.bestStreak || 0, newCombo),
         correctCount: newCorrectCount,
         totalAttempts: newTotalAttempts,
         endTime: isFinished ? Date.now() : null,
@@ -1309,6 +1317,13 @@ const App: React.FC = () => {
     }
   };
 
+  const startClassActivity = () => {
+    if (!classActivity) return;
+    const m = activityMode(classActivity.page);
+    if (m) startNewGame(m); else navigate(`/${classActivity.page}`);
+  };
+  const lockedOut = !!classActivity && !pathInActivity(classActivity.page, location.pathname);
+
   const accuracy = session.totalAttempts > 0 
     ? Math.round((session.correctCount / session.totalAttempts) * 100) 
     : 100;
@@ -1323,8 +1338,13 @@ const App: React.FC = () => {
         />
       )}
 
+      {/* Class activity: shown in place of the menus while the class code is locked to one activity */}
+      {mode === GameMode.NONE && lockedOut && classActivity && (
+        <ClassActivityHome activity={classActivity} onStart={startClassActivity} />
+      )}
+
       {/* Menus */}
-      {mode === GameMode.NONE && (
+      {mode === GameMode.NONE && !lockedOut && (
         <Routes>
           <Route path="/" element={
             <MainMenu
