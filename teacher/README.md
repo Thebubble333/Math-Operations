@@ -9,6 +9,13 @@ only sees codes.
 student's browser ──► your Google Sheet (free Apps Script) ──► Sync-Results.ps1 ──► class-data\results.csv
 ```
 
+## Running the scripts
+
+Use the `.cmd` files (`Add-Students.cmd`, `Start-ClassCode.cmd`, `Sync-Results.cmd`).
+Windows blocks `.ps1` scripts by default. Each `.cmd` runs its script with
+`-ExecutionPolicy Bypass` for that one run only, so no Windows setting is
+changed.
+
 ## One-time setup (about 10 minutes)
 
 1. **Make the Sheet.** Create a new Google Sheet (for example "MathFlow results").
@@ -39,7 +46,7 @@ student's browser ──► your Google Sheet (free Apps Script) ──► Sync-
 
 ```powershell
 cd "C:\Data\Mathflow Website\Math-Operations-main\teacher"
-.\Add-Students.ps1 -Class 9A -NamesFile .\9A-names.txt
+.\Add-Students.cmd -Class 9A -NamesFile .\9A-names.txt
 ```
 
 This command does three things:
@@ -58,7 +65,7 @@ Use either of these:
 
 - In the Sheet: *MathFlow > Start a class code…*. Enter the class and the
   number of minutes.
-- On your computer: `.\Start-ClassCode.ps1 -Class 9A -Minutes 50`.
+- On your computer: `.\Start-ClassCode.cmd -Class 9A -Minutes 50`.
 
 Write the 5-character code on the board. It works only from now until the end
 time:
@@ -72,10 +79,39 @@ To close every class code early, use *MathFlow > Close all open class codes now*
 If you leave the class blank, any student code can use the class code. If you
 set a class, only that class's codes can use it.
 
+### Locking a class code to one activity
+
+You can lock a class code to one activity. Students who join see only that
+activity, with a Start button. Every other page shows the activity again.
+Only that activity's rounds are recorded: the Sheet refuses rounds from any
+other page.
+
+- In the Sheet: pick it from the **Activity** list in *Start a class code…*.
+  Then choose the starting level (9 SEAL pages) and Fixed or Time rounds.
+- On your computer:
+
+  ```powershell
+  .\Start-ClassCode.cmd -Class 9A -Activity polygon -Level 2 -RoundType Time
+  ```
+
+  `-Activity` takes the name, part of the name, or the id. If more than one
+  activity matches, the script lists them. To see every activity, run
+  `.\Start-ClassCode.cmd -List`.
+
+Students can still change level inside the page, and level-ups are recorded.
+A student can sign out of the class to use the rest of the site, but then
+nothing more is sent. You can see who joined in `joins.csv`.
+
+The activity list comes from the live site (`class-activities.json`), so new
+pages appear in it once they are published. If the Sheet cannot load the list,
+it says so and makes an open code instead. You can also type an activity id
+into the **Activity** column of the Class codes tab by hand. The **Round type**
+column takes Fixed or Time.
+
 ## Getting the results onto your computer
 
 ```powershell
-.\Sync-Results.ps1
+.\Sync-Results.cmd
 ```
 
 This adds new rows to the following files:
@@ -104,11 +140,14 @@ Nothing is lost: it picks up from the same place next time.
 - They type their code once. It is remembered on that device. Then they type
   the class code, and it joins as soon as the last character goes in.
 - One quiet line on each summary screen: "✓ Sent to your teacher".
+- If the class code is locked to an activity, a screen with the activity's
+  name, the level and round type, and a Start button, in place of the menus.
 - With no internet, the line reads "Saved. It will send when you are back
   online." The round is sent on the next round or the next visit.
 
 Rounds are sent from the summary screens of the main drills, every 9 SEAL
-skill page and the congruence pages. Pages without a round summary (the
+skill page and the congruence pages. These are also the activities a class
+code can be locked to. Pages without a round summary (the
 algebraic-fractions drafts, Alt 5 practice and similar) send nothing.
 
 ## Security notes

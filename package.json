@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run activities && vite build",
     "preview": "vite preview",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist",
@@ -13,7 +13,8 @@
     "test:seal9": "esbuild scripts/test-seal9-typing.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/s9t.mjs --log-level=warning && node node_modules/.cache/s9t.mjs",
     "test:methods": "esbuild scripts/test-methods-graphs.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/mgt.mjs --log-level=warning && node node_modules/.cache/mgt.mjs && esbuild scripts/test-methods-pages.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/mpt.mjs --log-level=warning && node node_modules/.cache/mpt.mjs",
     "test:class": "node scripts/test-class-link.mjs",
-    "class:mock": "node scripts/class-link-mock.mjs"
+    "class:mock": "node scripts/class-link-mock.mjs",
+    "activities": "esbuild scripts/build-activities.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/acts.mjs --log-level=warning && node node_modules/.cache/acts.mjs"
   },
   "dependencies": {
     "katex": "^0.16.32",

@@ -5,7 +5,8 @@
  * then follow teacher/README.md. It keeps four tabs in the Sheet:
  *
  *   Students     student codes only (names stay on the teacher's computer)
- *   Class codes  one row per class code, open from Starts to Ends
+ *   Class codes  one row per class code, open from Starts to Ends, optionally
+ *                locked to one activity (then only that page's rounds count)
  *   Joins        each time a student signs in
  *   Submissions  one row per finished round, with every number from the summary
  *
@@ -22,10 +23,13 @@ var FAIL_WINDOW_S = 600;              // wrong-code limits are counted over 10 m
 var FAILS_PER_CLASS_CODE = 60;        // wrong student codes allowed per class code
 var FAILS_OVERALL = 300;              // wrong codes of any kind, across everyone
 var EXPORT_PAGE = 2000;
+// The MathFlow site. "Start a class code…" reads the list of activities from it.
+var SITE_URL = 'https://thebubble333.github.io/Math-Operations/';
+var ROUND_TYPES = { FIXED_PROBLEMS: 'Fixed', TIME_ATTACK: 'Time' };
 
 var TABS = {
   students: { name: 'Students', head: ['Code', 'Class', 'Active', 'Added'] },
-  classes: { name: 'Class codes', head: ['Class code', 'Class', 'Starts', 'Ends', 'Note'] },
+  classes: { name: 'Class codes', head: ['Class code', 'Class', 'Starts', 'Ends', 'Note', 'Activity', 'Activity name', 'Level', 'Round type'] },
   joins: { name: 'Joins', head: ['Id', 'Received', 'Student code', 'Class', 'Class code'] },
   submissions: {
     name: 'Submissions',
@@ -68,13 +72,15 @@ function join_(body) {
   withLock_(function () {
     appendWithId_(TABS.joins, [new Date(), check.student, check.cls, check.session]);
   });
-  return { ok: true, class: check.cls, endsAt: check.endsAt };
+  return { ok: true, class: check.cls, endsAt: check.endsAt, activity: check.activity };
 }
 
 function submit_(body) {
   var check = checkCodes_(body.student, body.session, LATE_GRACE_MS);
   if (!check.ok) return check;
   var r = body.result || {};
+  // a class code locked to one activity only takes rounds from that page
+  if (check.activity && String(r.page || '') !== check.activity.page) return { ok: false, error: 'activity' };
   var sid = text_(r.submissionId, 64);
   var cache = CacheService.getScriptCache();
   if (sid && cache.get('sub:' + sid)) return { ok: true, duplicate: true };
@@ -112,7 +118,7 @@ function checkCodes_(studentRaw, sessionRaw, graceMs) {
   if (!st || !st.active) { bump_(cache, failKey); bump_(cache, 'fail:all'); return { ok: false, error: 'student' }; }
   if (cls.cls && st.cls && cls.cls !== st.cls) return { ok: false, error: 'class' };
 
-  return { ok: true, student: student, session: session, cls: cls.cls || st.cls, endsAt: cls.ends };
+  return { ok: true, student: student, session: session, cls: cls.cls || st.cls, endsAt: cls.ends, activity: cls.activity };
 }
 
 function findStudent_(code) {
@@ -142,7 +148,7 @@ function findClassCode_(code) {
     if (clean_(rows[i][0]) !== code) continue;
     var starts = toTime_(rows[i][2]), ends = toTime_(rows[i][3]);
     if (starts === null || ends === null) return null;
-    return { cls: String(rows[i][1] || '').trim(), starts: starts, ends: ends };
+    return { cls: String(rows[i][1] || '').trim(), starts: starts, ends: ends, activity: activityFromRow_(rows[i]) };
   }
   return null;
 }
@@ -195,13 +201,18 @@ function addStudents_(body) {
   return { ok: true, added: added, skipped: skipped };
 }
 
-/** body.class (optional), body.minutes. */
+/** body.class (optional), body.minutes, body.activity (optional): { page, title, level, roundType }. */
 function startClass_(body) {
   var minutes = num_(body.minutes, 1, 24 * 60) || 60;
-  return { ok: true, classCode: newClassCode_(text_(body.class, 40), minutes, text_(body.note, 200)) };
+  var activity = null;
+  if (body.activity) {
+    activity = cleanActivity_(body.activity);
+    if (!activity) return { ok: false, error: 'bad-request' };
+  }
+  return { ok: true, classCode: newClassCode_(text_(body.class, 40), minutes, text_(body.note, 200), activity) };
 }
 
-function newClassCode_(cls, minutes, note) {
+function newClassCode_(cls, minutes, note, activity) {
   var code;
   withLock_(function () {
     var used = {};
@@ -209,9 +220,38 @@ function newClassCode_(cls, minutes, note) {
     do { code = randomCode_(CLASS_CODE_LENGTH); } while (used[code]);
     var starts = new Date();
     var ends = new Date(starts.getTime() + minutes * 60000);
-    sheet_(TABS.classes).appendRow([code, cls, starts, ends, note || '']);
+    var sh = sheet_(TABS.classes);
+    fillHead_(sh, TABS.classes);
+    sh.appendRow([code, cls, starts, ends, note || ''].concat(activity
+      ? [activity.page, activity.title, activity.level || '', ROUND_TYPES[activity.roundType]]
+      : ['', '', '', '']));
   });
-  return { code: code, class: cls, endsAt: Date.now() + minutes * 60000 };
+  return { code: code, class: cls, endsAt: Date.now() + minutes * 60000, activity: activity };
+}
+
+/** A checked copy of an activity, or null. page is the address-like name the site records rounds under. */
+function cleanActivity_(a) {
+  if (!a || typeof a !== 'object') return null;
+  var page = String(a.page || '').trim();
+  if (!/^[a-z0-9][a-z0-9_\/-]{0,119}$/i.test(page)) return null;
+  var level = (a.level == null || a.level === "") ? "" : num_(a.level, 1, 3);
+  return {
+    page: page,
+    title: text_(a.title || page, 120),
+    level: level === '' ? null : Math.round(level),
+    roundType: a.roundType === 'TIME_ATTACK' ? 'TIME_ATTACK' : 'FIXED_PROBLEMS',
+  };
+}
+
+/** The activity stored on a Class codes row (columns F to I), or null when the code is open to any page. */
+function activityFromRow_(r) {
+  var page = String(r[5] || '').trim();
+  if (!page) return null;
+  var rt = String(r[8] || '').trim();
+  return cleanActivity_({
+    page: page, title: String(r[6] || ''), level: r[7] === '' ? null : r[7],
+    roundType: /^time/i.test(rt) || rt === 'TIME_ATTACK' ? 'TIME_ATTACK' : 'FIXED_PROBLEMS',
+  });
 }
 
 // ------------------------------------------------------------------ Sheet menu (teacher, in the Sheet)
@@ -226,17 +266,58 @@ function onOpen() {
 }
 
 function menuStartClass() {
-  var ui = SpreadsheetApp.getUi();
-  var a = ui.prompt('Start a class code', 'Class (for example 9A). Leave blank to let any student code in.', ui.ButtonSet.OK_CANCEL);
-  if (a.getSelectedButton() !== ui.Button.OK) return;
-  var b = ui.prompt('Start a class code', 'How many minutes should it stay open? (default 60)', ui.ButtonSet.OK_CANCEL);
-  if (b.getSelectedButton() !== ui.Button.OK) return;
-  var minutes = Math.round(Number(b.getResponseText())) || 60;
-  minutes = Math.min(Math.max(minutes, 1), 24 * 60);
-  var r = newClassCode_(text_(a.getResponseText(), 40), minutes, '');
-  var until = Utilities.formatDate(new Date(r.endsAt), SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'h:mm a');
-  ui.alert('Class code: ' + r.code, 'Write this on the board. It works until ' + until + '.', ui.ButtonSet.OK);
+  var html = HtmlService.createHtmlOutput(START_DIALOG_HTML.replace('__SITE__', SITE_URL)).setWidth(420).setHeight(470);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Start a class code');
 }
+
+/** Called by the "Start a class code" dialog (only people who can edit this Sheet can run it). */
+function startFromDialog(form) {
+  form = form || {};
+  var minutes = Math.min(Math.max(Math.round(Number(form.minutes)) || 60, 1), 24 * 60);
+  var activity = form.activity ? cleanActivity_(form.activity) : null;
+  var r = newClassCode_(text_(form.cls, 40), minutes, '', activity);
+  return {
+    code: r.code,
+    until: Utilities.formatDate(new Date(r.endsAt), SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'h:mm a'),
+    activity: activity ? activity.title + (activity.level ? ', Level ' + activity.level : '') + ', ' + ROUND_TYPES[activity.roundType] : '',
+  };
+}
+
+// The dialog. It loads the activity list from the MathFlow site; if that fails
+// the code is still made, open to every page.
+var START_DIALOG_HTML = [
+  '<!DOCTYPE html><html><head><base target="_top"><style>',
+  'body{font-family:Arial,sans-serif;font-size:14px;margin:0;padding:4px 8px;color:#222}',
+  'label{display:block;font-weight:bold;margin:12px 0 4px}input,select{width:100%;box-sizing:border-box;padding:6px;font-size:14px}',
+  '.row{display:flex;gap:10px}.row>div{flex:1}.hint{color:#777;font-size:12px;margin-top:3px}',
+  'button{margin-top:18px;padding:8px 18px;font-size:14px;font-weight:bold;background:#4f46e5;color:#fff;border:0;border-radius:6px;cursor:pointer}',
+  'button:disabled{opacity:.5}#code{font:bold 46px monospace;letter-spacing:6px;text-align:center;margin:18px 0 6px}#done{display:none;text-align:center}',
+  '</style></head><body><div id="form">',
+  '<label for="cls">Class</label><input id="cls" placeholder="for example 9A"><div class="hint">Leave blank to let any student code in.</div>',
+  '<label for="minutes">Minutes open</label><input id="minutes" type="number" min="1" max="1440" value="60">',
+  '<label for="act">Activity</label><select id="act"><option value="">Any page (students choose)</option></select>',
+  '<div class="hint" id="acthint">Loading the activity list…</div>',
+  '<div class="row" id="opts" style="display:none"><div><label for="level">Start at level</label><select id="level"><option>1</option><option>2</option><option>3</option></select></div>',
+  '<div><label for="rt">Round</label><select id="rt"><option value="FIXED_PROBLEMS">Fixed</option><option value="TIME_ATTACK">Time</option></select></div></div>',
+  '<button id="go">Start class code</button></div>',
+  '<div id="done"><div>Write this on the board:</div><div id="code"></div><div id="until"></div><div id="what" class="hint"></div>',
+  '<button onclick="google.script.host.close()">Done</button></div>',
+  '<script>',
+  'var acts=[],$=function(i){return document.getElementById(i)};',
+  'function sync(){var a=acts[$("act").value];$("opts").style.display=a?"flex":"none";$("level").parentNode.style.visibility=a&&a.levels?"visible":"hidden";}',
+  'fetch("__SITE__class-activities.json",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){',
+  ' acts=j.activities||[];var groups={};acts.forEach(function(a,i){var g=groups[a.group];if(!g){g=groups[a.group]=document.createElement("optgroup");g.label=a.group;$("act").appendChild(g);}',
+  ' var o=document.createElement("option");o.value=i;o.textContent=a.title;g.appendChild(o);});',
+  ' $("acthint").textContent="Pick one to send everyone straight to it. Only that activity is recorded.";',
+  '}).catch(function(){$("acthint").textContent="Could not load the activity list, so this code will be open to every page.";});',
+  '$("act").onchange=sync;',
+  '$("go").onclick=function(){var a=acts[$("act").value],b=$("go");b.disabled=true;b.textContent="Starting…";',
+  ' var form={cls:$("cls").value,minutes:$("minutes").value,activity:a?{page:a.id,title:a.title,level:a.levels?Number($("level").value):null,roundType:$("rt").value}:null};',
+  ' google.script.run.withSuccessHandler(function(r){$("form").style.display="none";$("done").style.display="block";$("code").textContent=r.code;',
+  '  $("until").textContent="It works until "+r.until+".";$("what").textContent=r.activity?"Activity: "+r.activity:"Open to every page.";})',
+  ' .withFailureHandler(function(e){b.disabled=false;b.textContent="Start class code";alert(e.message||e);}).startFromDialog(form);};',
+  '</script></body></html>',
+].join('\n');
 
 function menuCloseAll() {
   var sh = sheet_(TABS.classes), rows = values_(TABS.classes), now = new Date(), n = 0;
@@ -249,7 +330,7 @@ function menuCloseAll() {
 
 /** Makes the tabs and the teacher's secret download key (once), then shows the key. */
 function setup() {
-  Object.keys(TABS).forEach(function (k) { sheet_(TABS[k]); });
+  Object.keys(TABS).forEach(function (k) { fillHead_(sheet_(TABS[k]), TABS[k]); });
   var props = PropertiesService.getScriptProperties();
   var key = props.getProperty('TEACHER_KEY');
   if (!key) {
@@ -264,6 +345,14 @@ function setup() {
 }
 
 // ------------------------------------------------------------------ helpers
+
+/** Adds any missing column headings (a Sheet set up before a column was added). */
+function fillHead_(sh, tab) {
+  var have = sh.getRange(1, 1, 1, tab.head.length).getValues()[0];
+  for (var i = 0; i < tab.head.length; i++) {
+    if (String(have[i] || '') !== tab.head[i]) { sh.getRange(1, 1, 1, tab.head.length).setValues([tab.head]).setFontWeight('bold'); return; }
+  }
+}
 
 function sheet_(tab) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();

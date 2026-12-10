@@ -46,6 +46,7 @@ export interface GameStats {
 
 export interface CurrentStats {
   combo: number;
+  bestStreak?: number; // longest run of correct answers this round
   qpm: number;
   correctCount: number;
   totalAttempts: number;

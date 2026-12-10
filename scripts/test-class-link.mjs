@@ -8,6 +8,8 @@ const t = (name, fn) => { fn(); passed++; console.log('  ✓ ' + name); };
 
 const b = makeBackend();
 const key = b.key();
+let lockedCode = '';
+const jeq = (a, b2) => assert.equal(JSON.stringify(a), JSON.stringify(b2));
 const result = (extra = {}) => ({ page: '9seal/skill/dijkstra', pageTitle: 'Dijkstra', level: 2, roundType: 'FIXED_PROBLEMS', correct: 9, attempts: 10, accuracy: 90, pace: 4, paceUnit: 'QPM', seconds: 130, bestStreak: 6, done: 3, startedAt: new Date(Date.now() - 130000).toISOString(), finishedAt: new Date().toISOString(), slips: { alpha: 2 }, submissionId: 'S' + Math.random(), ...extra });
 
 t('setup makes four tabs with headers and a 64-character key', () => {
@@ -126,6 +128,52 @@ t('ids keep counting after the teacher deletes rows', () => {
   const s = b.tab('Submissions'); s.rows = [s.rows[0]];
   b.post({ action: 'submit', student: 'ABC234', session: code9A, result: result() });
   assert.ok(s.rows[1][0] > 3);
+});
+
+t('a class code locked to an activity tells students what it is', () => {
+  const r = b.post({ action: 'startClass', key, class: '9A', minutes: 30, activity: { page: '9seal/skill/polygons', title: 'Polygon Angles', level: 2, roundType: 'TIME_ATTACK' } });
+  assert.equal(r.ok, true);
+  const row = b.tab('Class codes').rows.at(-1);
+  jeq(row.slice(5), ['9seal/skill/polygons', 'Polygon Angles', 2, 'Time']);
+  const j = b.post({ action: 'join', student: 'ABC234', session: r.classCode.code });
+  jeq(j.activity, { page: '9seal/skill/polygons', title: 'Polygon Angles', level: 2, roundType: 'TIME_ATTACK' });
+  lockedCode = r.classCode.code;
+});
+
+t('a locked class code only takes rounds from its activity', () => {
+  const before = b.tab('Submissions').rows.length;
+  assert.equal(b.post({ action: 'submit', student: 'ABC234', session: lockedCode, result: result({ page: 'mode/multiplication' }) }).error, 'activity');
+  assert.equal(b.post({ action: 'submit', student: 'ABC234', session: lockedCode, result: result({ page: '9seal/skill/polygons-x' }) }).error, 'activity');
+  assert.equal(b.post({ action: 'submit', student: 'ABC234', session: lockedCode, result: result({ page: '9seal/skill/polygons', level: 3 }) }).ok, true);
+  assert.equal(b.tab('Submissions').rows.length, before + 1);
+});
+
+t('an open class code still takes any page, and says no activity', () => {
+  const r = b.post({ action: 'startClass', key, class: '9A', minutes: 30 });
+  assert.equal(b.post({ action: 'join', student: 'ABC234', session: r.classCode.code }).activity, null);
+  assert.equal(b.post({ action: 'submit', student: 'ABC234', session: r.classCode.code, result: result({ page: 'mode/addition' }) }).ok, true);
+});
+
+t('activities without levels, edited rows and bad activities', () => {
+  const r = b.post({ action: 'startClass', key, minutes: 30, activity: { page: 'mode/multiplication', title: 'Multiplication' } });
+  jeq(b.tab('Class codes').rows.at(-1).slice(5), ['mode/multiplication', 'Multiplication', '', 'Fixed']);
+  assert.equal(b.post({ action: 'join', student: 'ABC234', session: r.classCode.code }).activity.level, null);
+  // the teacher types a different activity into the Sheet by hand
+  const row = b.tab('Class codes').rows.at(-1); row[5] = 'mode/division'; row[8] = 'time';
+  const j = b.post({ action: 'join', student: 'ABC234', session: r.classCode.code });
+  jeq([j.activity.page, j.activity.roundType], ['mode/division', 'TIME_ATTACK']);
+  for (const page of ['', '=HYPERLINK("x")', '../../etc', 'a b', 'x'.repeat(200)])
+    assert.equal(b.post({ action: 'startClass', key, minutes: 5, activity: { page } }).error, 'bad-request', page);
+  b.clearCache();
+});
+
+t('the Sheet dialog starts a locked code, and old Sheets get the new headings', () => {
+  const tab = b.tab('Class codes'); tab.rows[0] = ['Class code', 'Class', 'Starts', 'Ends', 'Note'];
+  const r = b.ctx.startFromDialog({ cls: '9A', minutes: '45', activity: { page: '9seal/congruence/tests', title: 'Congruence Tests', level: 1, roundType: 'FIXED_PROBLEMS' } });
+  assert.match(r.code, /^[A-Z2-9]{5}$/);
+  assert.equal(r.activity, 'Congruence Tests, Level 1, Fixed');
+  jeq(tab.rows[0].slice(5), ['Activity', 'Activity name', 'Level', 'Round type']);
+  assert.equal(b.ctx.startFromDialog({ cls: '', minutes: 'x' }).activity, '');
 });
 
 t('bad requests are refused cleanly', () => {

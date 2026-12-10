@@ -25,3 +25,4 @@ dist-ssr
 
 # Student data never goes in the repo
 class-data/
+public/class-activities.json

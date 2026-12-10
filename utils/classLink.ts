@@ -6,7 +6,11 @@
  *
  * Results that cannot be sent (no internet) wait in localStorage and are sent
  * on the next round or the next visit.
+ *
+ * A class code can be locked to one activity. Then the site shows only that
+ * activity (components/ClassLink.tsx ClassActivityHome) and only its rounds are sent.
  */
+import { AssignedActivity, activityLevelKey } from './classActivities';
 
 /** The Apps Script web app address (Deploy > Web app URL). Empty hides the Class button. */
 export const CLASS_LINK_URL = 'https://script.google.com/macros/s/AKfycbz6s4GnL_rUJ8WNC-9zvy_nWAUK7jDJJ4kugNL_Xem2nN39Ize7u-FRDmT_MumdJQbPQw/exec';
@@ -22,7 +26,7 @@ const OUTBOX_KEY = 'mfClassOutbox';
 const ENDPOINT_KEY = 'mfClassEndpoint'; // testing only: points this browser at another address
 const OUTBOX_MAX = 50;
 
-export interface ClassLink { student: string; session: string; cls: string; endsAt: number }
+export interface ClassLink { student: string; session: string; cls: string; endsAt: number; activity?: AssignedActivity | null }
 
 export interface RoundResult {
   page: string;          // e.g. "9seal/skill/dijkstra" or "mode/MULTIPLICATION"
@@ -51,8 +55,13 @@ interface Queued { student: string; session: string; result: Record<string, unkn
 const read = <T,>(k: string): T | null => {
   try { const v = localStorage.getItem(k); return v ? JSON.parse(v) as T : null; } catch { return null; }
 };
+const linkListeners = new Set<() => void>();
+/** Calls fn whenever the student joins or leaves a class. Returns a function that stops it. */
+export const onClassLinkChange = (fn: () => void) => { linkListeners.add(fn); return () => { linkListeners.delete(fn); }; };
+
 const write = (k: string, v: unknown) => {
   try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ }
+  if (k === LINK_KEY) linkListeners.forEach(fn => fn());
 };
 
 export const classEndpoint = (): string => {
@@ -74,6 +83,25 @@ export const getClassLink = (now = Date.now()): ClassLink | null => {
 export const rememberedStudentCode = () => read<string>(STUDENT_KEY) || '';
 
 export const leaveClass = () => write(LINK_KEY, null);
+
+/** The activity the class code is locked to, while the class code is open; otherwise null. */
+export const lockedActivity = (now = Date.now()): AssignedActivity | null => {
+  const link = getClassLink(now);
+  return link && link.activity && now <= link.endsAt ? link.activity : null;
+};
+
+const readActivity = (a: unknown): AssignedActivity | null => {
+  if (!a || typeof a !== 'object') return null;
+  const o = a as Record<string, unknown>;
+  if (typeof o.page !== 'string' || !/^[a-z0-9][a-z0-9_/-]{0,119}$/i.test(o.page)) return null;
+  const level = Number(o.level);
+  return {
+    page: o.page,
+    title: typeof o.title === 'string' && o.title ? o.title : o.page,
+    level: level >= 1 && level <= 3 ? Math.round(level) : undefined,
+    roundType: o.roundType === 'TIME_ATTACK' ? 'TIME_ATTACK' : 'FIXED_PROBLEMS',
+  };
+};
 
 // ------------------------------------------------------------------ network
 
@@ -107,7 +135,11 @@ export async function joinClass(studentRaw: string, sessionRaw: string): Promise
   try { r = await post({ action: 'join', student, session }); }
   catch { return { ok: false, message: "Couldn't reach your teacher's class list. Check the internet and try again." }; }
   if (!r.ok) return { ok: false, message: JOIN_ERRORS[r.error || ''] || 'Something went wrong. Try again.' };
-  const link: ClassLink = { student, session, cls: String(r.class || ''), endsAt: Number(r.endsAt) || Date.now() + 3600000 };
+  const activity = readActivity(r.activity);
+  const link: ClassLink = { student, session, cls: String(r.class || ''), endsAt: Number(r.endsAt) || Date.now() + 3600000, activity };
+  // start the activity at the teacher's level; the page then remembers any level-ups
+  const levelKey = activity && activity.level ? activityLevelKey(activity.page) : null;
+  if (levelKey) { try { localStorage.setItem(levelKey, String(activity!.level)); } catch { /* storage blocked */ } }
   write(LINK_KEY, link);
   write(STUDENT_KEY, student);
   void flushOutbox();
@@ -116,7 +148,7 @@ export async function joinClass(studentRaw: string, sessionRaw: string): Promise
 
 const outbox = (): Queued[] => { const q = read<Queued[]>(OUTBOX_KEY); return Array.isArray(q) ? q : []; };
 
-const PERMANENT = new Set(['student', 'session', 'closed', 'class', 'bad-request']);
+const PERMANENT = new Set(['student', 'session', 'closed', 'class', 'activity', 'bad-request']);
 
 /** Sends one item. true = done with it (sent, or refused for good), false = try again later. */
 async function deliver(item: Queued): Promise<{ done: boolean; sent: boolean }> {
@@ -151,6 +183,7 @@ export function sendRound(r: RoundResult): Promise<SendStatus> {
   const link = getClassLink();
   if (!link) return Promise.resolve('off');
   if (r.finishedAt > link.endsAt + LATE_GRACE_MS) return Promise.resolve('off');
+  if (link.activity && r.page !== link.activity.page) return Promise.resolve('off'); // not the class activity
   const submissionId = `${link.student}-${r.page}-${r.startedAt}`.slice(0, 64);
   let p = sends.get(submissionId);
   if (!p) { p = sendNow(r, link, submissionId); sends.set(submissionId, p); }
