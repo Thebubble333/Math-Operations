@@ -9,6 +9,13 @@ only sees codes.
 student's browser ──► your Google Sheet (free Apps Script) ──► Sync-Results.ps1 ──► class-data\results.csv
 ```
 
+## Running the scripts
+
+Use the `.cmd` files (`Add-Students.cmd`, `Start-ClassCode.cmd`, `Sync-Results.cmd`).
+Windows blocks `.ps1` scripts by default. Each `.cmd` runs its script with
+`-ExecutionPolicy Bypass` for that one run only, so no Windows setting is
+changed.
+
 ## One-time setup (about 10 minutes)
 
 1. **Make the Sheet.** Create a new Google Sheet (for example "MathFlow results").
@@ -39,7 +46,7 @@ student's browser ──► your Google Sheet (free Apps Script) ──► Sync-
 
 ```powershell
 cd "C:\Data\Mathflow Website\Math-Operations-main\teacher"
-.\Add-Students.ps1 -Class 9A -NamesFile .\9A-names.txt
+.\Add-Students.cmd -Class 9A -NamesFile .\9A-names.txt
 ```
 
 This command does three things:
@@ -58,7 +65,7 @@ Use either of these:
 
 - In the Sheet: *MathFlow > Start a class code…*. Enter the class and the
   number of minutes.
-- On your computer: `.\Start-ClassCode.ps1 -Class 9A -Minutes 50`.
+- On your computer: `.\Start-ClassCode.cmd -Class 9A -Minutes 50`.
 
 Write the 5-character code on the board. It works only from now until the end
 time:
@@ -75,7 +82,7 @@ set a class, only that class's codes can use it.
 ## Getting the results onto your computer
 
 ```powershell
-.\Sync-Results.ps1
+.\Sync-Results.cmd
 ```
 
 This adds new rows to the following files:
