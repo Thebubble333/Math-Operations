@@ -220,6 +220,42 @@ export const GAME_MODES: GameModeConfig[] = [
     darkActiveBg: 'dark:bg-emerald-900/30',
     darkActiveText: 'dark:text-emerald-300'
   },
+  { 
+    id: GameMode.SEAL8_FACTORISE_DOTS, 
+    label: 'Diff of Squares', 
+    category: GameCategory.SEAL_8, 
+    icon: 'a²-b²', 
+    color: 'bg-violet-500',
+    activeBorder: 'border-violet-500',
+    activeText: 'text-violet-700',
+    activeBg: 'bg-violet-50',
+    darkActiveBg: 'dark:bg-violet-900/30',
+    darkActiveText: 'dark:text-violet-300'
+  },
+  { 
+    id: GameMode.SEAL8_FACTORISE_MONIC, 
+    label: 'Monic Quadratics', 
+    category: GameCategory.SEAL_8, 
+    icon: 'x²+bx', 
+    color: 'bg-purple-500',
+    activeBorder: 'border-purple-500',
+    activeText: 'text-purple-700',
+    activeBg: 'bg-purple-50',
+    darkActiveBg: 'dark:bg-purple-900/30',
+    darkActiveText: 'dark:text-purple-300'
+  },
+  { 
+    id: GameMode.SEAL8_COMPLETING_SQUARE, 
+    label: 'Comp the Square', 
+    category: GameCategory.SEAL_8, 
+    icon: '(x+h)²', 
+    color: 'bg-fuchsia-500',
+    activeBorder: 'border-fuchsia-500',
+    activeText: 'text-fuchsia-700',
+    activeBg: 'bg-fuchsia-50',
+    darkActiveBg: 'dark:bg-fuchsia-900/30',
+    darkActiveText: 'dark:text-fuchsia-300'
+  },
 
   // 12 Methods
   { 
@@ -281,6 +317,90 @@ export const GAME_MODES: GameModeConfig[] = [
     activeBg: 'bg-rose-50',
     darkActiveBg: 'dark:bg-rose-900/30',
     darkActiveText: 'dark:text-rose-300'
+  },
+  { 
+    id: GameMode.METHODS_DERIVATIVES, 
+    label: 'Derivatives', 
+    category: GameCategory.METHODS_12, 
+    icon: '𝑑/𝑑𝑥', 
+    color: 'bg-emerald-500',
+    activeBorder: 'border-emerald-500',
+    activeText: 'text-emerald-700',
+    activeBg: 'bg-emerald-50',
+    darkActiveBg: 'dark:bg-emerald-900/30',
+    darkActiveText: 'dark:text-emerald-300'
+  },
+  { 
+    id: GameMode.METHODS_ANTIDERIVATIVES, 
+    label: 'Antidiff', 
+    category: GameCategory.METHODS_12, 
+    icon: '∫', 
+    color: 'bg-teal-500',
+    activeBorder: 'border-teal-500',
+    activeText: 'text-teal-700',
+    activeBg: 'bg-teal-50',
+    darkActiveBg: 'dark:bg-teal-900/30',
+    darkActiveText: 'dark:text-teal-300'
+  },
+  { 
+    id: GameMode.METHODS_MIXED_CALCULUS, 
+    label: 'Mixed Calculus', 
+    category: GameCategory.METHODS_12, 
+    icon: 'Δ', 
+    color: 'bg-cyan-600',
+    activeBorder: 'border-cyan-600',
+    activeText: 'text-cyan-700',
+    activeBg: 'bg-cyan-50',
+    darkActiveBg: 'dark:bg-cyan-900/30',
+    darkActiveText: 'dark:text-cyan-300'
+  },
+  { 
+    id: GameMode.YEAR12_MAXIMAL_DOMAIN, 
+    label: 'Domain', 
+    category: GameCategory.METHODS_12, 
+    icon: 'D', 
+    color: 'bg-amber-500',
+    activeBorder: 'border-amber-500',
+    activeText: 'text-amber-700',
+    activeBg: 'bg-amber-50',
+    darkActiveBg: 'dark:bg-amber-900/30',
+    darkActiveText: 'dark:text-amber-300'
+  },
+  { 
+    id: GameMode.YEAR12_RANGE, 
+    label: 'Range', 
+    category: GameCategory.METHODS_12, 
+    icon: 'R', 
+    color: 'bg-orange-500',
+    activeBorder: 'border-orange-500',
+    activeText: 'text-orange-700',
+    activeBg: 'bg-orange-50',
+    darkActiveBg: 'dark:bg-orange-900/30',
+    darkActiveText: 'dark:text-orange-300'
+  },
+  { 
+    id: GameMode.METHODS_SAMPLE_PROPORTIONS, 
+    label: 'Sample Prop', 
+    category: GameCategory.METHODS_12, 
+    icon: 'p̂', 
+    color: 'bg-violet-600',
+    activeBorder: 'border-violet-600',
+    activeText: 'text-violet-700',
+    activeBg: 'bg-violet-50',
+    darkActiveBg: 'dark:bg-violet-900/30',
+    darkActiveText: 'dark:text-violet-300'
+  },
+  { 
+    id: GameMode.METHODS_MARGIN_STEPS, 
+    label: 'Simplify Margin', 
+    category: GameCategory.METHODS_12, 
+    icon: '𝑧√', 
+    color: 'bg-fuchsia-600',
+    activeBorder: 'border-fuchsia-600',
+    activeText: 'text-fuchsia-700',
+    activeBg: 'bg-fuchsia-50',
+    darkActiveBg: 'dark:bg-fuchsia-900/30',
+    darkActiveText: 'dark:text-fuchsia-300'
   },
 
   // 11 Specialist

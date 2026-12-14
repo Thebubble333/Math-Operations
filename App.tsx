@@ -15,7 +15,6 @@ import { flushOutbox } from './utils/classLink';
 import { ClassActivityHome, useLockedActivity } from './components/ClassLink';
 import { activityMode, pathInActivity } from './utils/classActivities';
 import ActiveGame from './components/ActiveGame';
-import DevTools from './components/DevTools';
 import FractionSimplifierGame from './components/FractionSimplifierGame';
 import FractionAdditionGame from './components/FractionAdditionGame';
 import AlgFractQuadGame from './components/AlgFractQuadGame';
@@ -49,15 +48,14 @@ const App: React.FC = () => {
   });
 
   // Graph Config
-  const [graphConfig, setGraphConfig] = useState<GraphConfig>({
+  const graphConfig: GraphConfig = {
     gridColumns: 4,
     axisStrokeWidth: 1.2,
     gridStrokeWidth: 0.5,
     graphStrokeWidth: 1.5,
     fontSize: 7,
     axisFontSize: 7
-  });
-  const [showDevTools, setShowDevTools] = useState(false);
+  };
 
   // Game State
   const [problem, setProblem] = useState<MathProblem | null>(null);
@@ -100,6 +98,11 @@ const App: React.FC = () => {
 
   // Send any class results that were saved while offline
   useEffect(() => { void flushOutbox(); }, []);
+
+  // Completing the Square answers start with "(" already typed (also inside Custom rounds)
+  useEffect(() => {
+    if (problem?.mode === GameMode.SEAL8_COMPLETING_SQUARE) setInput('(');
+  }, [problem]);
 
   // Persistence Effects
   useEffect(() => {
@@ -351,7 +354,7 @@ const App: React.FC = () => {
       setIsShaking(false);
       setIsError(false);
       if (wipeInput) {
-        if (mode === GameMode.SEAL8_COMPLETING_SQUARE) {
+        if ((problem?.mode || mode) === GameMode.SEAL8_COMPLETING_SQUARE) {
           setInput('(');
         } else {
           setInput('');
@@ -1298,25 +1301,6 @@ const App: React.FC = () => {
     setIsConfirmingReset(false);
   };
 
-  const exportStandalone = () => {
-    try {
-      const doctype = "<!DOCTYPE html>\n";
-      const htmlContent = document.documentElement.outerHTML;
-      const blob = new Blob([doctype + htmlContent], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'MathFlow-Standalone.html';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      setShowSettings(false);
-    } catch (error) {
-      console.error('Failed to export:', error);
-    }
-  };
-
   const startClassActivity = () => {
     if (!classActivity) return;
     const m = activityMode(classActivity.page);
@@ -1330,14 +1314,6 @@ const App: React.FC = () => {
 
   return (
     <>
-      {showDevTools && (
-        <DevTools 
-          config={graphConfig} 
-          setConfig={setGraphConfig} 
-          onClose={() => setShowDevTools(false)} 
-        />
-      )}
-
       {/* Class activity: shown in place of the menus while the class code is locked to one activity */}
       {mode === GameMode.NONE && lockedOut && classActivity && (
         <ClassActivityHome activity={classActivity} onStart={startClassActivity} />
@@ -1354,11 +1330,9 @@ const App: React.FC = () => {
               showSettings={showSettings}
               setShowSettings={setShowSettings}
               startNewGame={startNewGame}
-              exportStandalone={exportStandalone}
               executeReset={executeReset}
               isConfirmingReset={isConfirmingReset}
               closeSettings={closeSettings}
-              onOpenDevTools={() => setShowDevTools(true)}
               globalGameType={globalGameType}
               setGlobalGameType={setGlobalGameType}
             />

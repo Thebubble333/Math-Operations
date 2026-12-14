@@ -32,7 +32,6 @@ export enum GameMode {
   METHODS_NORMAL_SYMMETRY = 'methods_normal_symmetry',
   METHODS_TRIG_EQUATIONS = 'methods_trig_equations',
   METHODS_PROBABILITY = 'methods_probability',
-  YEAR9_BOTH_SIDES = 'year9_both_sides',
   CUSTOM = 'custom',
   NONE = 'none'
 }

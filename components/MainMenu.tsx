@@ -11,11 +11,9 @@ interface MainMenuProps {
   showSettings: boolean;
   setShowSettings: (val: boolean) => void;
   startNewGame: (mode: GameMode) => void;
-  exportStandalone: () => void;
   executeReset: () => void;
   isConfirmingReset: boolean;
   closeSettings: () => void;
-  onOpenDevTools: () => void;
   globalGameType: GameType;
   setGlobalGameType: (type: GameType) => void;
 }
@@ -27,11 +25,9 @@ const MainMenu: React.FC<MainMenuProps> = ({
   showSettings,
   setShowSettings,
   startNewGame,
-  exportStandalone,
   executeReset,
   isConfirmingReset,
   closeSettings,
-  onOpenDevTools,
   globalGameType,
   setGlobalGameType,
 }) => {
@@ -197,13 +193,6 @@ const MainMenu: React.FC<MainMenuProps> = ({
             {darkMode ? '🌙' : '☀️'}
           </button>
           <button 
-            onClick={() => navigate('/export')}
-            className="p-4 bg-white dark:bg-slate-800 rounded-2xl shadow-md hover:shadow-lg transition-all active:scale-90 text-sm font-bold text-slate-700 dark:text-slate-200 px-5"
-            title="Reviewer Question Bank Export (PDF / HTML / JSON)"
-          >
-            📄 Reviewer Export
-          </button>
-          <button 
             onClick={() => setShowSettings(!showSettings)}
             className="p-4 bg-white dark:bg-slate-800 rounded-2xl shadow-md hover:shadow-lg transition-all active:scale-90"
             title="Settings"
@@ -226,12 +215,6 @@ const MainMenu: React.FC<MainMenuProps> = ({
                 className="w-full py-5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl transition-all uppercase tracking-tighter flex items-center justify-center gap-2 shadow-lg"
               >
                 <span>📄</span> QUESTION BANK EXPORT (PDF)
-              </button>
-              <button 
-                onClick={exportStandalone}
-                className="w-full py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl transition-all uppercase tracking-tighter flex items-center justify-center gap-2 shadow-lg"
-              >
-                <span>💾</span> SAVE OFFLINE VERSION
               </button>
               <button 
                 onClick={executeReset}
