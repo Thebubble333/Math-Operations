@@ -361,43 +361,41 @@ const generateIndexLawsProblem = (): MathProblem => {
   };
 };
 
-const generateSurdsProblem = (combo: number): MathProblem => {
-  let a = 1;
-  let perfectSquareBase = 2;
-  let nonSquareFactor = 2;
+// Square-free numbers, so the square factor s^2 is always the largest one.
+const SURD_LEFTOVERS = [2, 3, 5, 6, 7, 10, 11, 13, 14, 15, 17, 19, 21, 22, 23];
+const surdPool = (squares: number[], leftovers: number[], maxN: number) => {
+  const pool: { sq: number; ns: number }[] = [];
+  for (const sq of squares) for (const ns of leftovers) if (sq * sq * ns <= maxN) pool.push({ sq, ns });
+  return pool;
+};
+// Levels go up with the streak (combo). Numbers stay small enough to spot the square factor in your head.
+const SURD_POOLS = {
+  basic: surdPool([2, 3, 4, 5, 6, 7], SURD_LEFTOVERS, 200),  // e.g. sqrt(52) = 2sqrt(13)
+  bigSquares: surdPool([4, 6, 7, 8, 9, 10], [2, 3, 5, 6, 7], 500), // e.g. sqrt(245) = 7sqrt(5)
+  large: [
+    ...surdPool([10, 11, 12], [2, 3, 5], 800),             // e.g. sqrt(432) = 12sqrt(3)
+    { sq: 2, ns: 111 }, { sq: 3, ns: 111 }, { sq: 5, ns: 11 }, { sq: 4, ns: 21 }, { sq: 3, ns: 37 },
+  ],
+};
 
+const generateSurdsProblem = (combo: number): MathProblem => {
+  const pickFrom = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
+  let a = 1;
+  let pick: { sq: number; ns: number };
   if (combo >= 7) {
-    const largeOptions = [
-      { sq: 10, ns: 2 }, // 200 -> 10r2
-      { sq: 10, ns: 3 }, // 300 -> 10r3
-      { sq: 10, ns: 5 }, // 500 -> 10r5
-      { sq: 2, ns: 111 }, // 444 -> 2r111
-      { sq: 3, ns: 111 }, // 999 -> 3r111
-    ];
-    const pick = largeOptions[Math.floor(Math.random() * largeOptions.length)];
-    perfectSquareBase = pick.sq;
-    nonSquareFactor = pick.ns;
-    if (Math.random() < 0.5) {
-      a = Math.floor(Math.random() * 4) + 2; // 2 to 5
-    }
+    pick = pickFrom(SURD_POOLS.large);
+    if (Math.random() < 0.5) a = Math.floor(Math.random() * 4) + 2; // 2 to 5
   } else if (combo >= 4) {
     a = Math.floor(Math.random() * 3) + 1; // 1 to 3
-    const bases = [4, 6, 8, 9]; 
-    perfectSquareBase = bases[Math.floor(Math.random() * bases.length)];
-    const nsOptions = [2, 3, 5];
-    nonSquareFactor = nsOptions[Math.floor(Math.random() * nsOptions.length)];
+    pick = pickFrom(SURD_POOLS.bigSquares);
   } else if (combo >= 2) {
     a = Math.floor(Math.random() * 3) + 2; // 2 to 4
-    const bases = [2, 3, 5]; 
-    perfectSquareBase = bases[Math.floor(Math.random() * bases.length)];
-    const nsOptions = [2, 3, 5, 6, 7, 10];
-    nonSquareFactor = nsOptions[Math.floor(Math.random() * nsOptions.length)];
+    pick = pickFrom(SURD_POOLS.basic);
   } else {
-    const bases = [2, 3, 5]; 
-    perfectSquareBase = bases[Math.floor(Math.random() * bases.length)];
-    const nsOptions = [2, 3, 5, 6, 7, 10];
-    nonSquareFactor = nsOptions[Math.floor(Math.random() * nsOptions.length)];
+    pick = pickFrom(SURD_POOLS.basic);
   }
+  const perfectSquareBase = pick.sq;
+  const nonSquareFactor = pick.ns;
 
   const n = (perfectSquareBase * perfectSquareBase) * nonSquareFactor;
   
@@ -1129,24 +1127,38 @@ const generateMonicQuadratic = (): MathProblem => {
   };
 };
 
+/** The answer the student types, e.g. (x+3)^2-5 or (x-5/2)^2+3/4. */
+export const completingSquareAnswer = (ans: { b: number; c?: number; letter: string }): string => {
+  const c = ans.c || 0;
+  if (ans.b % 2 === 0) {
+    const h = ans.b / 2;
+    const k = c - h * h;
+    return `(${ans.letter}${h > 0 ? '+' : ''}${h})^2${k > 0 ? '+' + k : k < 0 ? '-' + -k : ''}`;
+  }
+  const top = 4 * c - ans.b * ans.b; // odd, so never 0 and never cancels with 4
+  return `(${ans.letter}${ans.b > 0 ? '+' : '-'}${Math.abs(ans.b)}/2)^2${top > 0 ? '+' : '-'}${Math.abs(top)}/4`;
+};
+
 const generateCompletingSquare = (): MathProblem => {
   const letters = ['x', 'y', 'a', 'm'];
   const l1 = letters[Math.floor(Math.random() * letters.length)];
-  
-  let b = Math.floor(Math.random() * 14) - 7;
-  if (b === 0) b = 5;
+
+  let b = 0;
+  while (b === 0) b = Math.floor(Math.random() * 21) - 10; // -10 to 10
+  // Half the questions add a constant: x^2 + bx + c.
+  let c = 0;
+  if (Math.random() < 0.5) while (c === 0) c = Math.floor(Math.random() * 25) - 12; // -12 to 12
 
   let bStr = '';
   if (b === 1) bStr = `+ ${l1}`;
   else if (b === -1) bStr = `- ${l1}`;
   else if (b > 0) bStr = `+ ${b}${l1}`;
-  else if (b < 0) bStr = `- ${Math.abs(b)}${l1}`;
-
-  const question = `${l1}^2 ${bStr}`;
+  else bStr = `- ${Math.abs(b)}${l1}`;
+  const cStr = c > 0 ? ` + ${c}` : c < 0 ? ` - ${-c}` : '';
 
   return {
-    question,
-    answer: JSON.stringify({ type: 'completing_square', b, letter: l1 }),
+    question: `${l1}^2 ${bStr}${cStr}`,
+    answer: JSON.stringify({ type: 'completing_square', b, c, letter: l1 }),
     type: 'algebra'
   };
 };

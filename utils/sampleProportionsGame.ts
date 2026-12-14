@@ -44,239 +44,35 @@ function shuffle<T>(arr: T[]): T[] {
   return res;
 }
 
-// Curated cases where p*(1-p)/n cancels to clean perfect squares, all fractions
-export const MARGIN_CASES: MarginCase[] = [
-  {
-    z: 2,
-    pNum: 1, pDen: 5,
-    n: 16,
-    p1pNum: 4, p1pDen: 25,
-    varNum: 1, varDen: 100,
-    sdNum: 1, sdDen: 10,
-    mNum: 1, mDen: 5,
-    unreducedMNum: 2, unreducedMDen: 10
-  },
-  {
-    z: 2,
-    pNum: 4, pDen: 5,
-    n: 16,
-    p1pNum: 4, p1pDen: 25,
-    varNum: 1, varDen: 100,
-    sdNum: 1, sdDen: 10,
-    mNum: 1, mDen: 5,
-    unreducedMNum: 2, unreducedMDen: 10
-  },
-  {
-    z: 2,
-    pNum: 1, pDen: 2,
-    n: 25,
-    p1pNum: 1, p1pDen: 4,
-    varNum: 1, varDen: 100,
-    sdNum: 1, sdDen: 10,
-    mNum: 1, mDen: 5,
-    unreducedMNum: 2, unreducedMDen: 10
-  },
-  {
-    z: 2,
-    pNum: 1, pDen: 4,
-    n: 48,
-    p1pNum: 3, p1pDen: 16,
-    varNum: 1, varDen: 256,
-    sdNum: 1, sdDen: 16,
-    mNum: 1, mDen: 8,
-    unreducedMNum: 2, unreducedMDen: 16
-  },
-  {
-    z: 2,
-    pNum: 3, pDen: 4,
-    n: 48,
-    p1pNum: 3, p1pDen: 16,
-    varNum: 1, varDen: 256,
-    sdNum: 1, sdDen: 16,
-    mNum: 1, mDen: 8,
-    unreducedMNum: 2, unreducedMDen: 16
-  },
-  {
-    z: 2,
-    pNum: 1, pDen: 2,
-    n: 64,
-    p1pNum: 1, p1pDen: 4,
-    varNum: 1, varDen: 256,
-    sdNum: 1, sdDen: 16,
-    mNum: 1, mDen: 8,
-    unreducedMNum: 2, unreducedMDen: 16
-  },
-  {
-    z: 2,
-    pNum: 3, pDen: 5,
-    n: 96,
-    p1pNum: 6, p1pDen: 25,
-    varNum: 1, varDen: 400,
-    sdNum: 1, sdDen: 20,
-    mNum: 1, mDen: 10,
-    unreducedMNum: 2, unreducedMDen: 20
-  },
-  {
-    z: 2,
-    pNum: 2, pDen: 5,
-    n: 96,
-    p1pNum: 6, p1pDen: 25,
-    varNum: 1, varDen: 400,
-    sdNum: 1, sdDen: 20,
-    mNum: 1, mDen: 10,
-    unreducedMNum: 2, unreducedMDen: 20
-  },
-  {
-    z: 2,
-    pNum: 1, pDen: 5,
-    n: 64,
-    p1pNum: 4, p1pDen: 25,
-    varNum: 1, varDen: 400,
-    sdNum: 1, sdDen: 20,
-    mNum: 1, mDen: 10,
-    unreducedMNum: 2, unreducedMDen: 20
-  },
-  {
-    z: 2,
-    pNum: 4, pDen: 5,
-    n: 64,
-    p1pNum: 4, p1pDen: 25,
-    varNum: 1, varDen: 400,
-    sdNum: 1, sdDen: 20,
-    mNum: 1, mDen: 10,
-    unreducedMNum: 2, unreducedMDen: 20
-  },
-  {
-    z: 2,
-    pNum: 1, pDen: 2,
-    n: 100,
-    p1pNum: 1, p1pDen: 4,
-    varNum: 1, varDen: 400,
-    sdNum: 1, sdDen: 20,
-    mNum: 1, mDen: 10,
-    unreducedMNum: 2, unreducedMDen: 20
-  },
-  {
-    z: 2,
-    pNum: 3, pDen: 10,
-    n: 84,
-    p1pNum: 21, p1pDen: 100,
-    varNum: 1, varDen: 400,
-    sdNum: 1, sdDen: 20,
-    mNum: 1, mDen: 10,
-    unreducedMNum: 2, unreducedMDen: 20
-  },
-  {
-    z: 2,
-    pNum: 7, pDen: 10,
-    n: 84,
-    p1pNum: 21, p1pDen: 100,
-    varNum: 1, varDen: 400,
-    sdNum: 1, sdDen: 20,
-    mNum: 1, mDen: 10,
-    unreducedMNum: 2, unreducedMDen: 20
-  },
-  {
-    z: 3,
-    pNum: 2, pDen: 5,
-    n: 54,
-    p1pNum: 6, p1pDen: 25,
-    varNum: 1, varDen: 225,
-    sdNum: 1, sdDen: 15,
-    mNum: 1, mDen: 5,
-    unreducedMNum: 3, unreducedMDen: 15
-  },
-  {
-    z: 3,
-    pNum: 3, pDen: 5,
-    n: 54,
-    p1pNum: 6, p1pDen: 25,
-    varNum: 1, varDen: 225,
-    sdNum: 1, sdDen: 15,
-    mNum: 1, mDen: 5,
-    unreducedMNum: 3, unreducedMDen: 15
-  },
-  {
-    z: 3,
-    pNum: 1, pDen: 10,
-    n: 81,
-    p1pNum: 9, p1pDen: 100,
-    varNum: 1, varDen: 900,
-    sdNum: 1, sdDen: 30,
-    mNum: 1, mDen: 10,
-    unreducedMNum: 3, unreducedMDen: 30
-  },
-  {
-    z: 3,
-    pNum: 9, pDen: 10,
-    n: 81,
-    p1pNum: 9, p1pDen: 100,
-    varNum: 1, varDen: 900,
-    sdNum: 1, sdDen: 30,
-    mNum: 1, mDen: 10,
-    unreducedMNum: 3, unreducedMDen: 30
-  },
-  {
-    z: 2,
-    pNum: 1, pDen: 3,
-    n: 32,
-    p1pNum: 2, p1pDen: 9,
-    varNum: 1, varDen: 144,
-    sdNum: 1, sdDen: 12,
-    mNum: 1, mDen: 6,
-    unreducedMNum: 2, unreducedMDen: 12
-  },
-  {
-    z: 2,
-    pNum: 2, pDen: 3,
-    n: 32,
-    p1pNum: 2, p1pDen: 9,
-    varNum: 1, varDen: 144,
-    sdNum: 1, sdDen: 12,
-    mNum: 1, mDen: 6,
-    unreducedMNum: 2, unreducedMDen: 12
-  },
-  {
-    z: 1,
-    pNum: 1, pDen: 5,
-    n: 16,
-    p1pNum: 4, p1pDen: 25,
-    varNum: 1, varDen: 100,
-    sdNum: 1, sdDen: 10,
-    mNum: 1, mDen: 10,
-    unreducedMNum: 1, unreducedMDen: 10
-  },
-  {
-    z: 1,
-    pNum: 1, pDen: 2,
-    n: 25,
-    p1pNum: 1, p1pDen: 4,
-    varNum: 1, varDen: 100,
-    sdNum: 1, sdDen: 10,
-    mNum: 1, mDen: 10,
-    unreducedMNum: 1, unreducedMDen: 10
-  },
-  {
-    z: 2,
-    pNum: 1, pDen: 10,
-    n: 100,
-    p1pNum: 9, p1pDen: 100,
-    varNum: 9, varDen: 10000,
-    sdNum: 3, sdDen: 100,
-    mNum: 3, mDen: 50,
-    unreducedMNum: 6, unreducedMDen: 100
-  },
-  {
-    z: 2,
-    pNum: 9, pDen: 10,
-    n: 100,
-    p1pNum: 9, p1pDen: 100,
-    varNum: 9, varDen: 10000,
-    sdNum: 3, sdDen: 100,
-    mNum: 3, mDen: 50,
-    unreducedMNum: 6, unreducedMDen: 100
+// Every case where p(1-p)/n cancels to a fraction whose top and bottom are both
+// perfect squares, so the square root comes out exactly. Worked out once, here.
+const isSquare = (x: number) => Number.isInteger(Math.sqrt(x));
+export const MARGIN_CASES: MarginCase[] = (() => {
+  const cases: MarginCase[] = [];
+  for (const z of [2, 3]) for (const pDen of [2, 3, 4, 5, 10]) for (let pNum = 1; pNum < pDen; pNum++) {
+    if (gcd(pNum, pDen) !== 1) continue;
+    const g1 = gcd(pNum * (pDen - pNum), pDen * pDen);
+    const p1pNum = pNum * (pDen - pNum) / g1, p1pDen = pDen * pDen / g1;
+    for (let n = 10; n <= 400; n++) {
+      const g2 = gcd(p1pNum, p1pDen * n);
+      const varNum = p1pNum / g2, varDen = p1pDen * n / g2;
+      if (!isSquare(varNum) || !isSquare(varDen) || varDen > 2500) continue;
+      const sdNum = Math.sqrt(varNum), sdDen = Math.sqrt(varDen);
+      const g3 = gcd(z * sdNum, sdDen);
+      cases.push({
+        z, pNum, pDen, n, p1pNum, p1pDen, varNum, varDen, sdNum, sdDen,
+        mNum: z * sdNum / g3, mDen: sdDen / g3,
+        ...(g3 > 1 ? { unreducedMNum: z * sdNum, unreducedMDen: sdDen } : {}),
+      });
+    }
   }
-];
+  return cases;
+})();
+
+const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+/** 0.35 -> "0.35"; 0.3 -> "0.3" */
+const decimal = (num: number, den: number) => String(+(num / den).toFixed(4));
+const terminates = (num: number, den: number) => (num * 10000) % den === 0;
 
 // 1. Z-Score and Confidence Level (Mental Math)
 function generateZScoreProblem(): MathProblem {
@@ -320,22 +116,15 @@ function generateZScoreProblem(): MathProblem {
 
 // 2. Given the sample proportion find the sample size (Quick Mental Math: n = x / p_hat)
 function generateSampleSizeProblem(): MathProblem {
-  const contexts = [
-    { label: 'defective sensors', pNum: 1, pDen: 5, pStr: '\\frac{1}{5}', pDec: '0.2', x: 12, n: 60 },
-    { label: 'cyclists', pNum: 1, pDen: 4, pStr: '\\frac{1}{4}', pDec: '0.25', x: 15, n: 60 },
-    { label: 'households with solar', pNum: 1, pDen: 2, pStr: '\\frac{1}{2}', pDec: '0.5', x: 35, n: 70 },
-    { label: 'students passing a test', pNum: 3, pDen: 4, pStr: '\\frac{3}{4}', pDec: '0.75', x: 36, n: 48 },
-    { label: 'heavy luggage items', pNum: 1, pDen: 10, pStr: '\\frac{1}{10}', pDec: '0.1', x: 18, n: 180 },
-    { label: 'seedlings germinated', pNum: 2, pDen: 5, pStr: '\\frac{2}{5}', pDec: '0.4', x: 24, n: 60 },
-    { label: 'voters supporting motion', pNum: 3, pDen: 5, pStr: '\\frac{3}{5}', pDec: '0.6', x: 45, n: 75 },
-    { label: 'apples with blemishes', pNum: 1, pDen: 5, pStr: '\\frac{1}{5}', pDec: '0.2', x: 25, n: 125 },
-    { label: 'subscribers', pNum: 1, pDen: 4, pStr: '\\frac{1}{4}', pDec: '0.25', x: 20, n: 80 },
-    { label: 'electric cars', pNum: 1, pDen: 10, pStr: '\\frac{1}{10}', pDec: '0.1', x: 14, n: 140 }
-  ];
-
-  const c = contexts[Math.floor(Math.random() * contexts.length)];
-  const useFrac = Math.random() < 0.5;
-  const pDisplay = useFrac ? c.pStr : c.pDec;
+  const labels = ['defective sensors', 'cyclists', 'households with solar', 'students passing a test', 'heavy luggage items',
+    'seedlings germinated', 'voters supporting the motion', 'apples with blemishes', 'subscribers', 'electric cars'];
+  const ps: [number, number][] = [[1, 2], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [4, 5], [1, 10], [3, 10], [7, 10], [1, 3], [2, 3], [1, 8], [3, 8]];
+  const [pNum, pDen] = pick(ps);
+  const multipliers = [...Array(40).keys()].map(m => (m + 1) * pDen).filter(n => n >= 20 && n <= 200);
+  const n = pick(multipliers);
+  const c = { label: pick(labels), x: n * pNum / pDen, n };
+  const useFrac = !terminates(pNum, pDen) || pDen === 8 || Math.random() < 0.5;
+  const pDisplay = useFrac ? formatFrac(pNum, pDen) : decimal(pNum, pDen);
 
   const correctOpt = `n = ${c.n}`;
   const distCandidates = [
@@ -360,21 +149,20 @@ function generateSampleSizeProblem(): MathProblem {
 
 // 3. Given the sample size find the sample proportion (Natural wording, clean fractions)
 function generateSampleProportionProblem(): MathProblem {
-  const problems = [
-    { n: 24, x: 18, pNum: 3, pDen: 4, pDec: '0.75', text: 'In a class of 24 students, 18 passed the test.' },
-    { n: 50, x: 10, pNum: 1, pDen: 5, pDec: '0.2', text: 'In a sample of 50 passengers, 10 carried heavy bags.' },
-    { n: 40, x: 14, pNum: 7, pDen: 20, pDec: '0.35', text: 'In a sample of 40 trees, 14 are newly planted.' },
-    { n: 200, x: 30, pNum: 3, pDen: 20, pDec: '0.15', text: 'In a batch of 200 sensors, 30 were defective.' },
-    { n: 80, x: 20, pNum: 1, pDen: 4, pDec: '0.25', text: 'In a sample of 80 commuters, 20 are cyclists.' },
-    { n: 60, x: 36, pNum: 3, pDen: 5, pDec: '0.6', text: 'In a survey of 60 residents, 36 support the park.' },
-    { n: 25, x: 5, pNum: 1, pDen: 5, pDec: '0.2', text: 'In a sample of 25 products, 5 are defective.' },
-    { n: 100, x: 45, pNum: 9, pDen: 20, pDec: '0.45', text: 'In a sample of 100 households, 45 have solar panels.' },
-    { n: 30, x: 12, pNum: 2, pDen: 5, pDec: '0.4', text: 'In a sample of 30 flowers, 12 bloomed early.' },
-    { n: 75, x: 15, pNum: 1, pDen: 5, pDec: '0.2', text: 'In a sample of 75 devices, 15 require an update.' },
-    { n: 48, x: 36, pNum: 3, pDen: 4, pDec: '0.75', text: 'In a sample of 48 candidates, 36 passed the interview.' }
+  const contexts = [
+    ['class', 'students', 'passed the test'], ['sample', 'passengers', 'carried heavy bags'], ['sample', 'trees', 'are newly planted'],
+    ['batch', 'sensors', 'were defective'], ['sample', 'commuters', 'are cyclists'], ['survey', 'residents', 'support the park'],
+    ['sample', 'products', 'are defective'], ['sample', 'households', 'have solar panels'], ['sample', 'flowers', 'bloomed early'],
+    ['sample', 'devices', 'require an update'], ['sample', 'candidates', 'passed the interview'],
   ];
-
-  const p = problems[Math.floor(Math.random() * problems.length)];
+  const sizes = [20, 24, 25, 30, 40, 48, 50, 60, 75, 80, 100, 120, 150, 200];
+  const n = pick(sizes);
+  // A sample proportion with a small denominator once simplified.
+  const xs = [...Array(n - 1).keys()].map(x => x + 1).filter(x => n / gcd(x, n) <= 25);
+  const x = pick(xs);
+  const g = gcd(x, n);
+  const [group, things, did] = pick(contexts);
+  const p = { pNum: x / g, pDen: n / g, text: `In a ${group} of ${n} ${things}, ${x} ${did}.` };
 
   // Slips: the other group, one item, half of it, the next fraction up.
   const { options, answer } = fractionOptions([p.pNum, p.pDen], [
@@ -396,20 +184,15 @@ function generateSampleProportionProblem(): MathProblem {
 // 4. Given confidence interval (nice numbers), find width / margin / sample mean (p_hat)
 // All margin questions write answers as FRACTIONS as requested!
 function generateConfidenceIntervalProblem(): MathProblem {
-  const ciList = [
-    { aStr: '0.40', bStr: '0.60', pNum: 1, pDen: 2, mNum: 1, mDen: 10, wNum: 1, wDen: 5 },
-    { aStr: '0.30', bStr: '0.70', pNum: 1, pDen: 2, mNum: 1, mDen: 5, wNum: 2, wDen: 5 },
-    { aStr: '0.25', bStr: '0.75', pNum: 1, pDen: 2, mNum: 1, mDen: 4, wNum: 1, wDen: 2 },
-    { aStr: '0.10', bStr: '0.50', pNum: 3, pDen: 10, mNum: 1, mDen: 5, wNum: 2, wDen: 5 },
-    { aStr: '0.20', bStr: '0.60', pNum: 2, pDen: 5, mNum: 1, mDen: 5, wNum: 2, wDen: 5 },
-    { aStr: '0.15', bStr: '0.45', pNum: 3, pDen: 10, mNum: 3, mDen: 20, wNum: 3, wDen: 10 },
-    { aStr: '0.70', bStr: '0.90', pNum: 4, pDen: 5, mNum: 1, mDen: 10, wNum: 1, wDen: 5 },
-    { aStr: '0.65', bStr: '0.85', pNum: 3, pDen: 4, mNum: 1, mDen: 10, wNum: 1, wDen: 5 },
-    { aStr: '0.04', bStr: '0.16', pNum: 1, pDen: 10, mNum: 3, mDen: 50, wNum: 3, wDen: 25 },
-    { aStr: '0.12', bStr: '0.28', pNum: 1, pDen: 5, mNum: 2, mDen: 25, wNum: 4, wDen: 25 },
-    { aStr: '0.32', bStr: '0.48', pNum: 2, pDen: 5, mNum: 2, mDen: 25, wNum: 4, wDen: 25 },
-    { aStr: '0.24', bStr: '0.56', pNum: 2, pDen: 5, mNum: 4, mDen: 25, wNum: 8, wDen: 25 }
-  ];
+  // Centre and margin in hundredths, so both ends are easy two-place decimals.
+  const ciList: { aStr: string; bStr: string; pNum: number; pDen: number; mNum: number; mDen: number; wNum: number; wDen: number }[] = [];
+  for (let p = 10; p <= 90; p += 5) for (const m of [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25]) {
+    if (p - m < 2 || p + m > 98) continue;
+    const [pNum, pDen] = [p / gcd(p, 100), 100 / gcd(p, 100)];
+    const [mNum, mDen] = [m / gcd(m, 100), 100 / gcd(m, 100)];
+    const [wNum, wDen] = [2 * m / gcd(2 * m, 100), 100 / gcd(2 * m, 100)];
+    ciList.push({ aStr: ((p - m) / 100).toFixed(2), bStr: ((p + m) / 100).toFixed(2), pNum, pDen, mNum, mDen, wNum, wDen });
+  }
 
   const roll = Math.random();
   const c = ciList[Math.floor(Math.random() * ciList.length)];
@@ -452,32 +235,22 @@ function generateConfidenceIntervalProblem(): MathProblem {
     };
   } else {
     // Factor changes on CI width (VCE Exam 1 style)
+    const frac = (a: number, b: number) => formatFrac(a / gcd(a, b), b / gcd(a, b));
+    const r = pick([2, 3, 4, 5, 6]);
+    const k = r * r;
     const factorQuestions = [
       {
-        q: '\\text{If sample size } n \\text{ is multiplied by } 4\\text{, the CI width is multiplied by:}',
-        ans: '\\frac{1}{2}',
-        distractors: ['\\frac{1}{4}', '2', '4']
+        q: `\\text{If sample size } n \\text{ is multiplied by } ${k}\\text{, the CI width is multiplied by:}`,
+        ans: frac(1, r),
+        distractors: [frac(1, k), String(r), String(k)]
       },
-      {
-        q: '\\text{If sample size } n \\text{ is multiplied by } 9\\text{, the CI width is multiplied by:}',
-        ans: '\\frac{1}{3}',
-        distractors: ['\\frac{1}{9}', '3', '\\frac{1}{6}']
-      },
-      {
-        q: '\\text{If sample size } n \\text{ is multiplied by } 16\\text{, the CI width is multiplied by:}',
-        ans: '\\frac{1}{4}',
-        distractors: ['\\frac{1}{16}', '4', '\\frac{1}{8}']
-      },
-      {
-        q: '\\text{To halve } (\\times \\frac{1}{2}) \\text{ the width of a CI, } n \\text{ must be multiplied by:}',
-        ans: '4',
-        distractors: ['2', '8', '16']
-      },
-      {
-        q: '\\text{To make a CI one third as wide, } n \\text{ must be multiplied by:}',
-        ans: '9',
-        distractors: ['3', '6', '27']
-      }
+      r === 2
+        ? { q: '\\text{To halve } (\\times \\frac{1}{2}) \\text{ the width of a CI, } n \\text{ must be multiplied by:}', ans: '4', distractors: ['2', '8', '16'] }
+        : {
+          q: `\\text{To make a CI one ${['', '', '', 'third', 'quarter', 'fifth', 'sixth'][r]} as wide, } n \\text{ must be multiplied by:}`,
+          ans: String(k),
+          distractors: [String(r), String(2 * r), String(k * r)]
+        }
     ];
     const fq = factorQuestions[Math.floor(Math.random() * factorQuestions.length)];
     const opts = shuffle([fq.ans, ...fq.distractors]);
@@ -580,21 +353,10 @@ function generateBinomialProblem(): MathProblem {
     };
   } else {
     // Rewriting Pr(P_hat ineq c) in terms of X = n*P_hat (varied dynamically!)
-    const configs = [
-      { n: 20, k: 5, ineq: '\\le', pStr: '0.25' },
-      { n: 20, k: 6, ineq: '\\ge', pStr: '0.3' },
-      { n: 40, k: 10, ineq: '<', pStr: '0.25' },
-      { n: 40, k: 14, ineq: '>', pStr: '0.35' },
-      { n: 50, k: 5, ineq: '\\le', pStr: '0.1' },
-      { n: 50, k: 15, ineq: '\\ge', pStr: '0.3' },
-      { n: 25, k: 10, ineq: '\\le', pStr: '0.4' },
-      { n: 30, k: 6, ineq: '>', pStr: '0.2' },
-      { n: 10, k: 2, ineq: '\\le', pStr: '\\frac{1}{5}' },
-      { n: 15, k: 5, ineq: '<', pStr: '\\frac{1}{3}' },
-      { n: 60, k: 20, ineq: '\\ge', pStr: '\\frac{1}{3}' }
-    ];
-
-    const c = configs[Math.floor(Math.random() * configs.length)];
+    const n = pick([10, 15, 20, 25, 30, 40, 50, 60, 80, 100]);
+    const k = 1 + Math.floor(Math.random() * (n - 1));
+    const pStr = terminates(k, n) && Math.random() < 0.7 ? decimal(k, n) : formatFrac(k / gcd(k, n), n / gcd(k, n));
+    const c = { n, k, ineq: pick(['\\le', '\\ge', '<', '>']), pStr };
     const correctOpt = `\\Pr(X ${c.ineq} ${c.k})`;
     const dist1 = `\\Pr(X ${c.ineq} ${c.k - 1})`;
     const dist2 = `\\Pr(X ${c.ineq === '\\le' ? '<' : c.ineq === '\\ge' ? '>' : c.ineq === '<' ? '\\le' : '\\ge'} ${c.k})`;

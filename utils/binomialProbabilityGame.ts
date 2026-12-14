@@ -29,23 +29,15 @@ function shuffle<T>(arr: T[]): T[] {
   return res;
 }
 
+const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+// Probabilities with small denominators, so every power stays easy to work out.
+const PS: [number, number][] = [[1, 2], [1, 3], [2, 3], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [4, 5]];
+
 // 1. Marbles / Balls in a Bag (With Replacement - Exact Binomial Probabilities)
 function generateMarblesWithReplacementProblem(): MathProblem {
-  const bagConfigs = [
-    { blue: 6, red: 4 },   // total 10, p_red = 2/5, p_blue = 3/5
-    { blue: 4, red: 6 },   // total 10, p_red = 3/5, p_blue = 2/5
-    { blue: 8, red: 2 },   // total 10, p_red = 1/5, p_blue = 4/5
-    { blue: 3, red: 5 },   // total 8,  p_red = 5/8, p_blue = 3/8
-    { blue: 6, red: 2 },   // total 8,  p_red = 1/4, p_blue = 3/4
-    { blue: 3, red: 6 },   // total 9,  p_red = 2/3, p_blue = 1/3
-    { blue: 6, red: 3 },   // total 9,  p_red = 1/3, p_blue = 2/3
-    { blue: 5, red: 5 },   // total 10, p_red = 1/2, p_blue = 1/2
-    { blue: 9, red: 3 },   // total 12, p_red = 1/4, p_blue = 3/4
-    { blue: 8, red: 4 }    // total 12, p_red = 1/3, p_blue = 2/3
-  ];
-
-  const cfg = bagConfigs[Math.floor(Math.random() * bagConfigs.length)];
-  const total = cfg.blue + cfg.red;
+  const total = pick([5, 6, 8, 9, 10, 12]);
+  const red = 1 + Math.floor(Math.random() * (total - 1));
+  const cfg = { blue: total - red, red };
   const g = gcd(cfg.red, total);
   const pNum = cfg.red / g; // red prob num
   const pDen = total / g;   // simplified den
@@ -106,18 +98,12 @@ function generateBinomialExactValueProblem(): MathProblem {
     return Math.round(res);
   };
 
-  const cases = [
-    { n: 3, k: 2, pNum: 1, pDen: 3 },
-    { n: 3, k: 1, pNum: 2, pDen: 5 },
-    { n: 3, k: 2, pNum: 1, pDen: 4 },
-    { n: 4, k: 2, pNum: 1, pDen: 3 },
-    { n: 4, k: 3, pNum: 1, pDen: 2 },
-    { n: 4, k: 1, pNum: 1, pDen: 4 },
-    { n: 4, k: 2, pNum: 1, pDen: 2 },
-    { n: 5, k: 3, pNum: 1, pDen: 2 },
-    { n: 3, k: 2, pNum: 3, pDen: 5 }
-  ];
-
+  // n trials and p chosen so p^n has a denominator of at most 1024.
+  const cases: { n: number; k: number; pNum: number; pDen: number }[] = [];
+  for (const [pNum, pDen] of PS) for (let n = 2; n <= 5; n++) {
+    if (Math.pow(pDen, n) > 1024) continue;
+    for (let k = 1; k < n; k++) cases.push({ n, k, pNum, pDen });
+  }
   const c = cases[Math.floor(Math.random() * cases.length)];
   const qNum = c.pDen - c.pNum;
   const comb = nCr(c.n, c.k);
@@ -149,58 +135,83 @@ function generateBinomialExactValueProblem(): MathProblem {
 
 // 3. Binomial Mean, Variance & Finding Parameters (n, p)
 function generateBinomialParametersProblem(): MathProblem {
-  const problems = [
-    {
-      question: `\\text{Let } X \\sim \\text{Bi}(n, p) \\text{ have mean } \\text{E}(X) = 12 \\text{ and variance } \\text{Var}(X) = 4\\text{. Find } n \\text{ and } p\\text{:}`,
-      correct: `n = 18, \\, p = \\frac{2}{3}`,
-      distractors: [
-        `n = 36, \\, p = \\frac{1}{3}`,
-        `n = 16, \\, p = \\frac{3}{4}`,
-        `n = 24, \\, p = \\frac{1}{2}`
-      ]
-    },
-    {
-      question: `\\text{Let } X \\sim \\text{Bi}(n, p) \\text{ have mean } \\text{E}(X) = 15 \\text{ and variance } \\text{Var}(X) = 6\\text{. Find } n \\text{ and } p\\text{:}`,
-      correct: `n = 25, \\, p = \\frac{3}{5}`,
-      distractors: [
-        `n = 30, \\, p = \\frac{1}{2}`,
-        `n = 25, \\, p = \\frac{2}{5}`,
-        `n = 20, \\, p = \\frac{3}{4}`
-      ]
-    },
-    {
-      question: `\\text{Let } X \\sim \\text{Bi}(n, p) \\text{ have } \\text{E}(X) = 6 \\text{ and standard deviation } \\text{sd}(X) = 2\\text{. Find } p\\text{:}`,
-      correct: `p = \\frac{1}{3}`,
-      distractors: [
-        `p = \\frac{2}{3}`,
-        `p = \\frac{1}{2}`,
-        `p = \\frac{1}{4}`
-      ]
-    },
-    {
-      question: `\\text{If } X \\sim \\text{Bi}\\left(n, \\frac{1}{2}\\right) \\text{ and } \\Pr(X \\ge 1) = \\frac{15}{16}\\text{, find the value of } n\\text{:}`,
-      correct: `n = 4`,
-      distractors: [`n = 3`, `n = 5`, `n = 8`]
-    },
-    {
-      question: `\\text{If } X \\sim \\text{Bi}\\left(3, p\\right) \\text{ and } \\Pr(X = 0) = \\frac{8}{27}\\text{, find the value of } p\\text{:}`,
-      correct: `p = \\frac{1}{3}`,
-      distractors: [
-        `p = \\frac{2}{3}`,
-        `p = \\frac{1}{9}`,
-        `p = \\frac{19}{27}`
-      ]
-    },
-    {
-      question: `\\text{If } X \\sim \\text{Bi}\\left(4, p\\right) \\text{ and } \\Pr(X \\ge 1) = \\frac{65}{81}\\text{, find the value of } p\\text{:}`,
-      correct: `p = \\frac{1}{3}`,
-      distractors: [
-        `p = \\frac{2}{3}`,
-        `p = \\frac{1}{4}`,
-        `p = \\frac{3}{4}`
-      ]
-    }
-  ];
+  const frac = ([a, b]: [number, number]) => formatFrac(a, b);
+  const roll = Math.random();
+  let problems: { question: string; correct: string; distractors: string[] }[];
+
+  if (roll < 0.35) {
+    // Mean and variance given: find n and p.
+    const fits = (n: number, [a, b]: [number, number], E: number, V: number) =>
+      Math.abs(n * a / b - E) < 1e-9 && Math.abs(n * a / b * (1 - a / b) - V) < 1e-9;
+    let n = 0, p: [number, number] = [1, 2], E = 0, V = 0;
+    do {
+      p = pick(PS);
+      n = p[1] * p[1] * (1 + Math.floor(Math.random() * 6));
+      E = n * p[0] / p[1]; V = E * (p[1] - p[0]) / p[1];
+    } while (!Number.isInteger(V) || n > 120 || E < 2);
+    const opt = (nn: number, pp: [number, number]) => `n = ${nn}, \\, p = ${frac(pp)}`;
+    // Each wrong option has a different p from the others and from the answer.
+    const wrong: string[] = [];
+    const usedP = [p[0] / p[1]];
+    const tryAdd = (nn: number, pp: [number, number]) => {
+      if (!Number.isInteger(nn) || nn <= 0 || pp[0] <= 0 || pp[0] >= pp[1] || fits(nn, pp, E, V)) return;
+      if (usedP.some(u => Math.abs(u - pp[0] / pp[1]) < 1e-9)) return;
+      const g = gcd(pp[0], pp[1]);
+      usedP.push(pp[0] / pp[1]);
+      wrong.push(opt(nn, [pp[0] / g, pp[1] / g]));
+    };
+    tryAdd(E * E / V, [V, E]);                             // used p = Var / E
+    tryAdd(E * p[1] / (p[1] - p[0]), [p[1] - p[0], p[1]]); // swapped p and 1 - p
+    tryAdd(n, [p[1] - p[0], p[1]]);
+    tryAdd(2 * n, [p[0], 2 * p[1]]);                       // doubled n, halved p
+    for (const pp of PS) tryAdd(Math.round(E * pp[1] / pp[0]), pp); // right mean, wrong variance
+    problems = [{
+      question: `\\text{Let } X \\sim \\text{Bi}(n, p) \\text{ have mean } \\text{E}(X) = ${E} \\text{ and variance } \\text{Var}(X) = ${V}\\text{. Find } n \\text{ and } p\\text{:}`,
+      correct: opt(n, p), distractors: wrong.slice(0, 3),
+    }];
+  } else if (roll < 0.55) {
+    // Mean and standard deviation given: find p.
+    let n = 0, p: [number, number] = [1, 2], E = 0, S = 0;
+    do {
+      p = pick(PS);
+      n = p[1] * p[1] * (1 + Math.floor(Math.random() * 12));
+      E = n * p[0] / p[1]; S = Math.sqrt(E * (p[1] - p[0]) / p[1]);
+    } while (!Number.isInteger(S) || n > 200 || E < 2);
+    const fitsP = ([a, b]: [number, number]) => [...Array(400).keys()].some(k => Math.abs(k * a / b - E) < 1e-9 && Math.abs(Math.sqrt(k * a / b * (1 - a / b)) - S) < 1e-9);
+    const wrong = [...new Set(PS.filter(pp => !fitsP(pp)).sort((x, y) => Math.abs(x[0] / x[1] - p[0] / p[1]) - Math.abs(y[0] / y[1] - p[0] / p[1])).map(pp => `p = ${frac(pp)}`))];
+    problems = [{
+      question: `\\text{Let } X \\sim \\text{Bi}(n, p) \\text{ have } \\text{E}(X) = ${E} \\text{ and standard deviation } \\text{sd}(X) = ${S}\\text{. Find } p\\text{:}`,
+      correct: `p = ${frac(p)}`, distractors: wrong.slice(0, 3),
+    }];
+  } else if (roll < 0.78) {
+    // Pr(X >= 1) given: find n.
+    const p = pick<[number, number]>([[1, 2], [1, 3], [2, 3], [1, 4], [1, 5]]);
+    const ns = [2, 3, 4, 5, 6].filter(n => Math.pow(p[1], n) <= 1024);
+    const n = pick(ns);
+    const den = Math.pow(p[1], n), top = den - Math.pow(p[1] - p[0], n);
+    const wrong = [n + 1, n - 1, n + 2, 2 * n].filter(v => v > 0 && v !== n).map(v => `n = ${v}`);
+    problems = [{
+      question: `\\text{If } X \\sim \\text{Bi}\\left(n, ${frac(p)}\\right) \\text{ and } \\Pr(X \\ge 1) = ${formatFrac(top, den)}\\text{, find the value of } n\\text{:}`,
+      correct: `n = ${n}`, distractors: [...new Set(wrong)].slice(0, 3),
+    }];
+  } else {
+    // Pr(X = 0) or Pr(X >= 1) given for a known n: find p.
+    const n = pick([2, 3, 4]);
+    const p = pick(PS.filter(([, b]) => Math.pow(b, n) <= 1024));
+    const den = Math.pow(p[1], n), q0 = Math.pow(p[1] - p[0], n);
+    const atLeast = Math.random() < 0.5;
+    const value = atLeast ? formatFrac(den - q0, den) : formatFrac(q0, den);
+    const fitsP = ([a, b]: [number, number]) => {
+      const v = Math.pow(1 - a / b, n);
+      return Math.abs((atLeast ? 1 - v : v) - (atLeast ? (den - q0) / den : q0 / den)) < 1e-12;
+    };
+    const cands: [number, number][] = [[p[1] - p[0], p[1]], [p[0], p[1] * p[1]], ...PS];
+    const wrong = [...new Set(cands.filter(c => c[0] < c[1] && !fitsP(c)).map(c => `p = ${frac(c)}`))].filter(s => s !== `p = ${frac(p)}`);
+    problems = [{
+      question: `\\text{If } X \\sim \\text{Bi}\\left(${n}, p\\right) \\text{ and } \\Pr(X ${atLeast ? '\\ge 1' : '= 0'}) = ${value}\\text{, find the value of } p\\text{:}`,
+      correct: `p = ${frac(p)}`, distractors: wrong.slice(0, 3),
+    }];
+  }
 
   const p = problems[Math.floor(Math.random() * problems.length)];
   const options = shuffle([p.correct, ...p.distractors]);

@@ -741,8 +741,20 @@ const SampleProportionsGame: React.FC<SampleProportionsGameProps> = ({
                     : 'border-slate-200 dark:border-slate-700 hover:border-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-slate-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100'
                 } ${(showingAnswer || isSuccess) && !isSelectedAndCorrect ? 'opacity-40 grayscale-[0.5]' : ''}`}
               >
-                <div className="max-w-full overflow-x-auto overflow-y-hidden scrollbar-none whitespace-nowrap flex items-center justify-center">
-                  <MathText content={opt} />
+                <div className="max-w-full overflow-x-auto overflow-y-hidden scrollbar-none whitespace-nowrap flex items-center justify-center-safe">
+                  {opt.includes(' \\text{ or } ') ? (
+                    // "x = ... or x = ..." answers go on two lines so they fit on a phone.
+                    <div className="flex flex-col items-center gap-1">
+                      {opt.split(' \\text{ or } ').map((part, i) => (
+                        <span key={i} className="flex items-center gap-2">
+                          {i > 0 && <span className="text-sm sm:text-base opacity-60">or</span>}
+                          <MathText content={part} />
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <MathText content={opt} />
+                  )}
                 </div>
               </button>
             );

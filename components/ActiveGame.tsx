@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Latex from 'react-latex-next';
 import { GameMode, GameStats, CurrentStats, MathProblem, GraphConfig, FeedbackToken } from '../types';
+import { completingSquareAnswer } from '../utils/gameLogic';
 import Numpad from './Numpad';
 import GraphCard from './GraphCard';
 import TrigGame from './TrigGame';
@@ -460,17 +461,7 @@ const ActiveGame: React.FC<ActiveGameProps> = ({
            const qStr1 = ans.q > 0 ? `+${ans.q}` : `${ans.q}`;
            setInput(`(${ans.letter}${pStr1})(${ans.letter}${qStr1})`);
         } else if (ans.type === 'completing_square') {
-           if (ans.b % 2 === 0) {
-             const halfB = ans.b / 2;
-             const sq = halfB * halfB;
-             const sign = halfB > 0 ? '+' : ''; 
-             setInput(`(${ans.letter}${sign}${halfB})^2-${sq}`);
-           } else {
-             const sqTop = ans.b * ans.b;
-             const bAbs = Math.abs(ans.b);
-             const sign = ans.b > 0 ? '+' : '-';
-             setInput(`(${ans.letter}${sign}${bAbs}/2)^2-${sqTop}/4`);
-           }
+           setInput(completingSquareAnswer(ans));
         }
       } else if (mode === GameMode.TWO_STEP_EQUATIONS) {
         const ans = JSON.parse(problem.answer);
@@ -725,7 +716,7 @@ const ActiveGame: React.FC<ActiveGameProps> = ({
                         'border-slate-200/80 dark:border-slate-700/80 hover:border-indigo-400 hover:shadow-xl hover:bg-slate-50 dark:hover:bg-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100'
                       } ${(showingAnswer || isSuccess) && !isSelectedAndCorrect ? 'opacity-40 grayscale-[0.5]' : ''}`}
                   >
-                    <div className="max-w-full overflow-x-auto overflow-y-hidden scrollbar-none whitespace-nowrap flex items-center justify-center px-1">
+                    <div className="max-w-full overflow-x-auto overflow-y-hidden scrollbar-none whitespace-nowrap flex items-center justify-center-safe px-1">
                       <MathText content={opt} />
                     </div>
                   </button>

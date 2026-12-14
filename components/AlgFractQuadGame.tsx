@@ -998,7 +998,7 @@ export default function AlgFractQuadGame() {
                             Apply
                         </button>
                     </div>
-                    {hasError && <p className="text-red-500 dark:text-red-400 font-bold mt-3 text-sm">Not correct! {debugMsg}</p>}
+                    {hasError && <p className="text-red-500 dark:text-red-400 font-bold mt-3 text-sm">Not correct!</p>}
                 </div>
             )}
 

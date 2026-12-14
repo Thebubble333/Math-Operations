@@ -179,8 +179,8 @@ for (let n = 0; n < N; n++) {
     if (E && V) good = close(nn * p, +E[1]) && close(nn * p * (1 - p), +V[1]);
     else if (E && S) good = [...Array(200).keys()].some(k => close(k * p, +E[1]) && close(Math.sqrt(k * p * (1 - p)), +S[1]));
     else {
-      const m = q.match(/Bi\}\\left\((n|\d+), (p|\\frac\{1\}\{2\})\\right\).*\\Pr\(X (\\ge 1|= 0)\) = (\\frac\{\d+\}\{\d+\})/)!;
-      const N_ = m[1] === 'n' ? nn : +m[1], P_ = m[2] === 'p' ? p : 0.5, target = latexValue(m[4]);
+      const m = q.match(/Bi\}\\left\((n|\d+), (p|\\frac\{\d+\}\{\d+\})\\right\).*\\Pr\(X (\\ge 1|= 0)\) = (\\frac\{\d+\}\{\d+\})/)!;
+      const N_ = m[1] === 'n' ? nn : +m[1], P_ = m[2] === 'p' ? p : latexValue(m[2]), target = latexValue(m[4]);
       good = close(m[3] === '= 0' ? (1 - P_) ** N_ : 1 - (1 - P_) ** N_, target);
     }
     ok(good, `${tag}: marked ${marked} does not fit`);
@@ -197,7 +197,7 @@ for (let n = 0; n < N; n++) {
   const marked = opts[Number(pr.answer)];
   const num = (s: string) => latexValue(s);
   let m: RegExpMatchArray | null;
-  if ((m = q.match(/\\hat\{p\} = (.+?) \\text\{ from \} (\d+)/))) ok(marked === `n = ${+m[2] / num(m[1])}`, `${tag}: marked ${marked}`);
+  if ((m = q.match(/\\hat\{p\} = (.+?) \\text\{ from \} (\d+)/))) ok(marked === `n = ${Math.round(+m[2] / num(m[1]))}` && close(Math.round(+m[2] / num(m[1])), +m[2] / num(m[1])), `${tag}: marked ${marked}`);
   else if ((m = q.match(/of (\d+) [a-z ]+, (\d+) /))) ok(close(optionNumber(marked)!, +m[2] / +m[1]), `${tag}: marked ${marked}`);
   else if ((m = q.match(/interval \} \(([\d.]+), ([\d.]+)\)/))) {
     const want = /margin/.test(q) ? (+m[2] - +m[1]) / 2 : (+m[1] + +m[2]) / 2;
@@ -207,11 +207,71 @@ for (let n = 0; n < N; n++) {
   else if ((m = q.match(/n = (\d+)\\text\{, express \} \\Pr\(\\hat\{P\} (\S+) (.+?)\)/))) ok(marked === `\\Pr(X ${m[2]} ${Math.round(+m[1] * num(m[3]))})`, `${tag}: marked ${marked}`);
   else if ((m = q.match(/multiplied by \} (\d+)\\text\{, the CI width/))) ok(close(num(marked), 1 / Math.sqrt(+m[1])), `${tag}: marked ${marked}`);
   else if (/halve/.test(q)) ok(marked === '4', `${tag}: marked ${marked}`);
-  else if (/one third as wide/.test(q)) ok(marked === '9', `${tag}: marked ${marked}`);
+  else if ((m = q.match(/one (third|quarter|fifth|sixth) as wide/))) ok(marked === String(({ third: 3, quarter: 4, fifth: 5, sixth: 6 } as Record<string, number>)[m[1]] ** 2), `${tag}: marked ${marked}`);
   else if ((m = q.match(/z = (\d)\\text\{\?\}/))) ok(marked === ['68\\%', '95\\%', '99.7\\%'][+m[1] - 1], `${tag}: marked ${marked}`);
   else if ((m = q.match(/a \} ([\d.]+)\\% \\text\{ confidence/))) ok(marked === `z \\approx ${{ '68': 1, '95': 2, '99.7': 3 }[m[1]]}`, `${tag}: marked ${marked}`);
   else fail(`${tag}: question type not recognised`);
 }
+// ---------- Trig Equations ----------
+// Each option is checked against roots found numerically from the equation itself.
+{
+  const seen = new Set<string>();
+  for (let n = 0; n < N; n++) {
+    const pr = generateProblem(GameMode.METHODS_TRIG_EQUATIONS) as MathProblem;
+    const q = pr.question;
+    seen.add(q);
+    const tag = `trig eq #${n} ${q}`;
+    const opts = fourOptions(pr, tag);
+    const marked = opts[Number(pr.answer)];
+    const eq = q.match(/(?:to|Solve|does) \} (.+?) \\text\{ (?:for|have)/)![1];
+    const [lhs, rhs] = eq.split(' = ');
+    const L = latexToFn(lhs), R = latexToFn(rhs);
+    const g = (x: number) => L(x) - R(x);
+    const roots = (a: number, b: number): number[] => {
+      const out: number[] = [];
+      // 40009 steps: a prime, so grid points never land exactly on these angles.
+      const steps = 40009, h = (b - a) / steps;
+      const add = (x: number) => { if (Math.abs(g(x)) < 1e-7 && !out.some(y => Math.abs(y - x) < 1e-6)) out.push(x); };
+      add(a); add(b);
+      for (let i = 0; i < steps; i++) {
+        let x0 = a + i * h, x1 = a + (i + 1) * h;
+        if (Math.sign(g(x0)) === Math.sign(g(x1))) continue;
+        for (let j = 0; j < 60; j++) { const m = (x0 + x1) / 2; if (Math.sign(g(m)) === Math.sign(g(x0))) x0 = m; else x1 = m; }
+        add((x0 + x1) / 2);
+      }
+      return out.sort((p, r) => p - r);
+    };
+    const sameSet = (xs: number[], ys: number[]) => xs.length === ys.length && xs.every((x, i) => Math.abs(x - ys[i]) < 1e-6);
+    const val = (s: string) => latexValue(s);
+    let isRight: (o: string) => boolean;
+    const dom = q.match(/x \\in \[(.+?), (.+?)\]/);
+    if (/general solution/.test(q)) {
+      const want = roots(0, 2 * Math.PI);
+      isRight = (o: string) => {
+        const exprs = o.split(' \\text{ or } ').flatMap(p => {
+          const e = p.replace(/^x = /, '');
+          return e.includes('\\pm') ? [e.replace('\\pm', '+'), e.replace('\\pm', '-')] : [e];
+        }).map(e => latexToFn(e.replace(/n/g, '(x)')));
+        const xs: number[] = [];
+        for (const f of exprs) for (let k = -8; k <= 8; k++) xs.push(f(k));
+        return xs.every(x => Math.abs(g(x)) < 1e-6) && want.every(w => xs.some(x => Math.abs(x - w) < 1e-6));
+      };
+    } else if (/sum of the solutions/.test(q)) {
+      const s = roots(0, 2 * Math.PI).reduce((p, r) => p + r, 0);
+      isRight = (o: string) => close(val(o), s, 1e-6);
+    } else if (/How many/.test(q)) {
+      const c = roots(0, 2 * Math.PI).length;
+      isRight = (o: string) => +o === c;
+    } else {
+      const want = roots(val(dom![1]), val(dom![2]));
+      isRight = (o: string) => sameSet(o.replace(/^x = /, '').split(', \\, ').map(val), want);
+    }
+    const right = opts.filter(isRight);
+    ok(right.length === 1 && right[0] === marked, `${tag}: marked ${marked}, right ${JSON.stringify(right)}`);
+  }
+  console.log(`Trig Equations: ${seen.size} different questions in ${N}`);
+}
+
 // Simplify Margin: every worked case is right and in lowest terms.
 for (const c of MARGIN_CASES) {
   const tag = `margin case ${JSON.stringify(c)}`;
