@@ -956,7 +956,7 @@ export default function FractionSimplifierGame() {
 
      const els = texEngine.renderToSVG(
        currentExpr, pad, pad + measure.box.ascent, fontSize, 
-       '#1e293b', 'start', false, 'text', false, {}, 
+       'currentColor', 'start', false, 'text', false, {}, 
        {
          isBoxSelected: isSelected,
          getBoxSettings: getBoxSettings,
@@ -1024,7 +1024,7 @@ export default function FractionSimplifierGame() {
      const pad = 20;
      const els = texEngine.renderToSVG(
        `$${finalExprToRender}$`, pad, pad + measure.box.ascent, fontSize, 
-       '#1e293b', 'start', false, 'text', false, {}
+       'currentColor', 'start', false, 'text', false, {}
      );
      return { width: measure.width + pad * 2, height: measure.height + pad * 2, els };
   }, [finalExprToRender]);
@@ -1043,7 +1043,7 @@ export default function FractionSimplifierGame() {
       let pad = 10;
       let expr = `$${joined}$`;
       const measure = texEngine.measure(expr, fontSize);
-      const els = texEngine.renderToSVG(expr, pad, pad + measure.box.ascent, fontSize, '#1e293b', 'start', false, 'text', false, {});
+      const els = texEngine.renderToSVG(expr, pad, pad + measure.box.ascent, fontSize, 'currentColor', 'start', false, 'text', false, {});
       return { width: measure.width + pad * 2, height: measure.height + pad * 2, els };
   }, [selectedGroup, currentState]);
 
@@ -1255,28 +1255,28 @@ export default function FractionSimplifierGame() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col p-8 items-center font-sans">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-800/60 dark:bg-slate-950 text-slate-800 dark:text-slate-100 dark:text-slate-100 flex flex-col p-8 items-center font-sans">
       <div className="w-full max-w-6xl flex justify-between items-center mb-6">
-        <button onClick={() => navigate(-1)} className="text-slate-500 font-bold hover:text-slate-800">
+        <button onClick={() => navigate(-1)} className="text-slate-500 dark:text-slate-400 font-bold hover:text-slate-800 dark:hover:text-slate-100">
           ← Back
         </button>
-        <h1 className="text-3xl font-black text-slate-800">Algebraic Fractions</h1>
+        <h1 className="text-3xl font-black text-slate-800 dark:text-slate-100">Algebraic Fractions</h1>
       </div>
 
-      <div className="bg-white p-6 rounded-2xl shadow-xl flex flex-col items-center w-full max-w-6xl relative">
+      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-xl flex flex-col items-center w-full max-w-6xl relative">
         <div className="flex w-full mb-4 relative items-center justify-center">
           <div className="flex gap-4">
             <button 
               disabled={isComplete}
               onClick={() => handleModeSwitch('EDIT')}
-              className={`px-6 py-2 rounded-lg font-bold transition-all ${mode === 'EDIT' && !isComplete ? 'bg-blue-500 text-white shadow-md' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'} ${isComplete ? 'opacity-50 cursor-not-allowed' : ''}`}
+              className={`px-6 py-2 rounded-lg font-bold transition-all ${mode === 'EDIT' && !isComplete ? 'bg-blue-500 text-white shadow-md' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'} ${isComplete ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               EDIT MODE
             </button>
             <button 
               disabled={isComplete}
               onClick={() => handleModeSwitch('CANCEL')}
-              className={`px-6 py-2 rounded-lg font-bold transition-all ${mode === 'CANCEL' && !isComplete ? 'bg-orange-500 text-white shadow-md' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'} ${isComplete ? 'opacity-50 cursor-not-allowed' : ''}`}
+              className={`px-6 py-2 rounded-lg font-bold transition-all ${mode === 'CANCEL' && !isComplete ? 'bg-orange-500 text-white shadow-md' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'} ${isComplete ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               CANCEL MODE
             </button>
@@ -1290,7 +1290,7 @@ export default function FractionSimplifierGame() {
                    setGlobalError(false);
                 }}
                 disabled={history.length === 1}
-                className={`px-6 py-2 rounded-lg font-black transition-all shadow-md ${history.length > 1 ? 'bg-amber-500 text-white hover:bg-amber-600' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}
+                className={`px-6 py-2 rounded-lg font-black transition-all shadow-md ${history.length > 1 ? 'bg-amber-500 text-white hover:bg-amber-600' : 'bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed'}`}
              >
                 RESET
              </button>
@@ -1303,19 +1303,19 @@ export default function FractionSimplifierGame() {
           </div>
           <button 
             onClick={nextProblem}
-            className={`absolute right-0 px-6 py-2 rounded-lg font-black transition-all bg-slate-800 text-white shadow-md hover:bg-slate-900 ${!isComplete ? 'hidden' : ''}`}
+            className={`absolute right-0 px-6 py-2 rounded-lg font-black transition-all bg-slate-800 dark:bg-slate-700 text-white shadow-md hover:bg-slate-900 dark:hover:bg-slate-600 ${!isComplete ? 'hidden' : ''}`}
           >
             NEXT PROBLEM
           </button>
         </div>
 
-        <p className="text-slate-500 mb-4 font-medium transition-all">
+        <p className="text-slate-500 dark:text-slate-400 mb-4 font-medium transition-all">
             {isComplete && 'Problem fully simplified! Great job.'}
         </p>
 
         {/* Math Display Area */}
-        <div className={`bg-slate-50 p-4 rounded-xl border w-full flex flex-col justify-center items-center overflow-x-auto min-h-[160px] relative transition-all duration-300 ${globalError ? 'border-red-400 bg-red-50 shadow-[0_0_15px_rgba(248,113,113,0.5)] animate-shake' : 'border-slate-200'}`}>
-            {globalError && <div className="absolute top-2 text-red-500 font-bold text-sm bg-red-100 px-3 py-1 rounded-full animate-in fade-in slide-in-from-top-2">Simplify further!</div>}
+        <div className={`bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border w-full flex flex-col justify-center items-center overflow-x-auto min-h-[160px] relative transition-all duration-300 ${globalError ? 'border-red-400 bg-red-50 dark:bg-red-950/40 shadow-[0_0_15px_rgba(248,113,113,0.5)] animate-shake' : 'border-slate-200 dark:border-slate-700'}`}>
+            {globalError && <div className="absolute top-2 text-red-500 dark:text-red-400 font-bold text-sm bg-red-100 dark:bg-red-900/40 px-3 py-1 rounded-full animate-in fade-in slide-in-from-top-2">Simplify further!</div>}
             <div className="relative flex items-center">
                 {/* Active Expression */}
                 <div className="relative">
@@ -1325,7 +1325,7 @@ export default function FractionSimplifierGame() {
                 {/* Final Result (Out of flow, appears to the right) */}
                 {isComplete && (
                     <div className="absolute left-full ml-12 flex items-center gap-6 animate-in fade-in zoom-in-50 slide-in-from-left-8 duration-700 whitespace-nowrap">
-                        <div className="text-5xl font-normal text-slate-700 drop-shadow-sm">=</div>
+                        <div className="text-5xl font-normal text-slate-700 dark:text-slate-200 drop-shadow-sm">=</div>
                         <svg width={finalW} height={finalH} className="overflow-visible drop-shadow-sm">{finalEls}</svg>
                     </div>
                 )}
@@ -1335,8 +1335,8 @@ export default function FractionSimplifierGame() {
         {/* Floating Input Panels */}
         <div className="min-h-[120px] w-full mt-6 flex justify-center">
             {selectedGroup === 'op' && !isComplete && (
-                <div className="bg-purple-50 border-2 rounded-xl p-6 shadow-sm w-full max-w-lg flex flex-col items-center animate-in fade-in slide-in-from-top-4 duration-300 border-purple-200">
-                    <p className="text-slate-500 font-bold mb-4 uppercase tracking-wider text-sm">Operation Selected</p>
+                <div className="bg-purple-50 dark:bg-purple-950/40 border-2 rounded-xl p-6 shadow-sm w-full max-w-lg flex flex-col items-center animate-in fade-in slide-in-from-top-4 duration-300 border-purple-200 dark:border-purple-800">
+                    <p className="text-slate-500 dark:text-slate-400 font-bold mb-4 uppercase tracking-wider text-sm">Operation Selected</p>
                     {currentState.op === '\\div' ? (
                         <button 
                             onClick={handleKCF}
@@ -1356,8 +1356,8 @@ export default function FractionSimplifierGame() {
             )}
 
             {mode === 'EDIT' && selectedGroup && selectedGroup !== 'op' && !isComplete && (
-                <div className={`bg-blue-50 border-2 rounded-xl p-6 shadow-sm w-full max-w-lg flex flex-col items-center animate-in fade-in slide-in-from-top-4 duration-300 ${hasError ? 'border-red-400 bg-red-50 animate-shake' : 'border-blue-200'}`}>
-                    <div className="text-xl font-black text-slate-800 mb-4 bg-white px-8 py-4 rounded shadow-inner flex items-center justify-center min-w-[200px] min-h-[60px]">
+                <div className={`bg-blue-50 dark:bg-blue-950/40 border-2 rounded-xl p-6 shadow-sm w-full max-w-lg flex flex-col items-center animate-in fade-in slide-in-from-top-4 duration-300 ${hasError ? 'border-red-400 bg-red-50 dark:bg-red-950/40 animate-shake' : 'border-blue-200 dark:border-blue-800'}`}>
+                    <div className="text-xl font-black text-slate-800 dark:text-slate-100 mb-4 bg-white dark:bg-slate-900 px-8 py-4 rounded shadow-inner flex items-center justify-center min-w-[200px] min-h-[60px]">
                         {editEls && <svg width={editW} height={editH} className="overflow-visible">{editEls}</svg>}
                     </div>
                     <div className="w-full flex gap-3">
@@ -1371,7 +1371,7 @@ export default function FractionSimplifierGame() {
                                 if (e.key === 'Escape') setSelectedGroup(null);
                             }}
                             placeholder="Type new expression..."
-                            className="flex-1 px-4 py-3 text-xl font-bold bg-white border-2 border-blue-300 rounded-lg outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all text-center"
+                            className="flex-1 px-4 py-3 text-xl font-bold bg-white dark:bg-slate-900 border-2 border-blue-300 dark:border-blue-700 rounded-lg outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900 transition-all text-center"
                         />
                         <button 
                             onClick={handleEditSubmit}
@@ -1380,17 +1380,17 @@ export default function FractionSimplifierGame() {
                             Apply
                         </button>
                     </div>
-                    {hasError && <p className="text-red-500 font-bold mt-3 text-sm">Not correct! {debugMsg}</p>}
+                    {hasError && <p className="text-red-500 dark:text-red-400 font-bold mt-3 text-sm">Not correct!</p>}
                 </div>
             )}
 
             {mode === 'CANCEL' && selectedTerms.length >= 2 && !isComplete && (
-                <div className={`bg-orange-50 border-2 rounded-xl p-6 shadow-sm w-full max-w-3xl flex flex-col items-center animate-in fade-in slide-in-from-top-4 duration-300 ${hasError ? 'border-red-400 bg-red-50 animate-shake' : 'border-orange-200'}`}>
-                    <p className="text-slate-500 font-bold mb-4 uppercase tracking-wider text-sm">Divide by common factor</p>
+                <div className={`bg-orange-50 dark:bg-orange-950/40 border-2 rounded-xl p-6 shadow-sm w-full max-w-3xl flex flex-col items-center animate-in fade-in slide-in-from-top-4 duration-300 ${hasError ? 'border-red-400 bg-red-50 dark:bg-red-950/40 animate-shake' : 'border-orange-200 dark:border-orange-800'}`}>
+                    <p className="text-slate-500 dark:text-slate-400 font-bold mb-4 uppercase tracking-wider text-sm">Divide by common factor</p>
                     <div className="flex flex-wrap justify-center gap-6 mb-6">
                         {selectedTerms.map((idx, i) => (
                             <div key={idx} className="flex flex-col items-center gap-2">
-                                <div className="text-xl font-black text-slate-800 bg-white border border-slate-200 px-4 py-2 rounded shadow-inner min-w-[3rem] text-center">
+                                <div className="text-xl font-black text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-2 rounded shadow-inner min-w-[3rem] text-center">
                                     {termContents[idx]}
                                 </div>
                                 <div className="text-orange-400 text-xl font-bold">↓</div>
@@ -1403,7 +1403,7 @@ export default function FractionSimplifierGame() {
                                         if (e.key === 'Enter') handleCancelSubmit();
                                         if (e.key === 'Escape') setSelectedTerms([]);
                                     }}
-                                    className="w-20 px-2 py-2 text-xl font-bold bg-white border-2 border-orange-300 rounded-lg outline-none focus:border-orange-500 text-center text-slate-800"
+                                    className="w-20 px-2 py-2 text-xl font-bold bg-white dark:bg-slate-900 border-2 border-orange-300 dark:border-orange-700 rounded-lg outline-none focus:border-orange-500 text-center text-slate-800 dark:text-slate-100"
                                 />
                             </div>
                         ))}
@@ -1414,7 +1414,7 @@ export default function FractionSimplifierGame() {
                     >
                         Check & Cancel
                     </button>
-                    {hasError && <p className="text-red-500 font-bold mt-4 text-sm bg-red-100 px-4 py-1 rounded">Values incorrect or terms cannot be cancelled.</p>}
+                    {hasError && <p className="text-red-500 dark:text-red-400 font-bold mt-4 text-sm bg-red-100 dark:bg-red-900/40 px-4 py-1 rounded">Values incorrect or terms cannot be cancelled.</p>}
                 </div>
             )}
         </div>
