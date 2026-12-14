@@ -1352,12 +1352,12 @@ const App: React.FC = () => {
           <Route path="/algebraic-fractions-add-subtract" element={<FractionAdditionGame />} />
           <Route path="/algebraic-fractions-quad" element={<AlgFractQuadGame />} />
           <Route path="/quadratic-formula-draft" element={<QuadraticFormula />} />
-          <Route path="/pronumerals-both-sides" element={<PronumeralsBothSides />} />
-          <Route path="/11spec/partial-fractions" element={<PartialFractionsGame />} />
-          <Route path="/partial-fractions" element={<PartialFractionsGame />} />
-          <Route path="/8seal/alt5-practice" element={<Alt5Practice />} />
-          <Route path="/alt-5-practice" element={<Alt5Practice />} />
-          <Route path="/alt5-practice" element={<Alt5Practice />} />
+          <Route path="/pronumerals-both-sides" element={<PronumeralsBothSides gameType={globalGameType} timeLimit={globalTimeLimit} />} />
+          <Route path="/11spec/partial-fractions" element={<PartialFractionsGame gameType={globalGameType} timeLimit={globalTimeLimit} />} />
+          <Route path="/partial-fractions" element={<Navigate to="/11spec/partial-fractions" replace />} />
+          <Route path="/8seal/alt5-practice" element={<Alt5Practice gameType={globalGameType} timeLimit={globalTimeLimit} />} />
+          <Route path="/alt-5-practice" element={<Navigate to="/8seal/alt5-practice" replace />} />
+          <Route path="/alt5-practice" element={<Navigate to="/8seal/alt5-practice" replace />} />
           <Route path="/export" element={<ReviewerExport />} />
           {/* Unknown address: go to the main menu instead of a blank page */}
           <Route path="*" element={<Navigate to="/" replace />} />

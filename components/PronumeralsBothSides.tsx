@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import katex from 'katex';
 import { motion, AnimatePresence } from 'motion/react';
 import { evaluate } from 'mathjs';
+import { GameType } from '../types';
+import { useRound, RoundStatus, RoundSummary } from './RoundFrame';
 
 // Convert a floating point number to a LaTeX fraction if necessary
 function floatToFraction(val: number, tolerance = 1e-4): { num: number, den: number } {
@@ -90,15 +92,13 @@ interface EquationProblem {
   trueX: number;
 }
 
-const PronumeralsBothSides: React.FC = () => {
+const ROUND_SIZE = 5;
+
+const PronumeralsBothSides: React.FC<{ gameType?: GameType; timeLimit?: number }> = ({ gameType = 'FIXED_PROBLEMS' as GameType, timeLimit = 180 }) => {
   const navigate = useNavigate();
+  const round = useRound({ gameType, timeLimit, target: ROUND_SIZE });
   
   const [level, setLevel] = useState<1 | 2>(1);
-  const [problemIndex, setProblemIndex] = useState<number>(1);
-  const [totalProblems] = useState<number>(5);
-  const [score, setScore] = useState<number>(0);
-  const [streak, setStreak] = useState<number>(0);
-  const [bestStreak, setBestStreak] = useState<number>(0);
   
   const [problem, setProblem] = useState<EquationProblem | null>(null);
   
@@ -279,6 +279,7 @@ const PronumeralsBothSides: React.FC = () => {
 
   // On mount or level change, start game
   useEffect(() => {
+    round.restart();
     generateNewProblem(level);
     setIsDone(false);
     setErrorMessage(null);
@@ -338,14 +339,7 @@ const PronumeralsBothSides: React.FC = () => {
 
     if (solvedNumLhs || solvedNumRhs) {
       setIsDone(true);
-      if (!assistedThisProblem) {
-        setScore(prev => prev + 10);
-        const newStreak = streak + 1;
-        setStreak(newStreak);
-        if (newStreak > bestStreak) {
-          setBestStreak(newStreak);
-        }
-      }
+      round.record(!assistedThisProblem);
     }
   };
 
@@ -456,7 +450,7 @@ const PronumeralsBothSides: React.FC = () => {
         } else {
           // If a student types a simple number or fraction that is incorrect
           if (/^[0-9\/\.\-]+$/.test(lowercaseInput)) {
-            setErrorMessage("Incorrect final answer! Double check your calculations.");
+            setErrorMessage("Incorrect final answer! Double check your calculations."); round.miss();
             return;
           } else {
             setErrorMessage("Invalid step format. Include '=' to show equation working steps (e.g., 3x = 10).");
@@ -491,7 +485,7 @@ const PronumeralsBothSides: React.FC = () => {
           if (Math.abs(numericVal - problem.trueX) < 1e-3) {
             isFinalAnswer = true;
           } else {
-            setErrorMessage("Incorrect final answer! Double check your calculations.");
+            setErrorMessage("Incorrect final answer! Double check your calculations."); round.miss();
             return;
           }
         } catch {
@@ -524,14 +518,7 @@ const PronumeralsBothSides: React.FC = () => {
       setIsDone(true);
       setCustomInputLine('');
       
-      if (!assistedThisProblem) {
-        setScore(prev => prev + 10);
-        const newStreak = streak + 1;
-        setStreak(newStreak);
-        if (newStreak > bestStreak) {
-          setBestStreak(newStreak);
-        }
-      }
+      round.record(!assistedThisProblem);
       return;
     }
 
@@ -560,7 +547,7 @@ const PronumeralsBothSides: React.FC = () => {
       const userRhsVal = evaluate(rawRhs, { x: problem.trueX });
 
       if (Math.abs(userLhsVal - userRhsVal) > 1e-4) {
-        setErrorMessage("This equation step is not equivalent, or your calculation is incorrect!");
+        setErrorMessage("This equation step is not equivalent, or your calculation is incorrect!"); round.miss();
         return;
       }
 
@@ -628,22 +615,15 @@ const PronumeralsBothSides: React.FC = () => {
     }
   };
 
-  // Move to next problem
+  // Move to next problem (a Fixed round ends after ROUND_SIZE; a Time round keeps going)
+  const lastInRound = gameType === 'FIXED_PROBLEMS' && round.session.done >= ROUND_SIZE;
   const handleNextProblem = () => {
-    if (problemIndex < totalProblems) {
-      setProblemIndex(prev => prev + 1);
-      generateNewProblem(level);
-    } else {
-      // Completed set! Let's clear the problem to transition to the scoreboard congrats view
-      setProblem(null);
-      setProblemIndex(prev => prev + 1);
-    }
+    if (lastInRound) { round.finish(); return; }
+    generateNewProblem(level);
   };
 
-  // Restart set
   const restartGameSet = () => {
-    setProblemIndex(1);
-    setScore(0);
+    round.restart();
     setIsDone(false);
     generateNewProblem(level);
   };
@@ -759,11 +739,24 @@ const PronumeralsBothSides: React.FC = () => {
     );
   };
 
+  if (round.ended) {
+    return (
+      <RoundSummary
+        round={round}
+        page="pronumerals-both-sides"
+        title="Pronumerals on Both Sides"
+        subtitle={level === 1 ? 'Level 1' : 'Level 2'}
+        onPlayAgain={restartGameSet}
+        onBack={() => navigate('/9mainstream')}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-900 transition-colors">
       
       {/* Top Navigation Frame */}
-      <header className="px-6 py-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md sticky top-0 z-10">
+      <header className="px-4 sm:px-6 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md sticky top-0 z-10">
         <button 
           onClick={() => navigate('/9mainstream')} 
           className="flex items-center gap-2 px-3 py-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 font-bold transition rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -773,17 +766,13 @@ const PronumeralsBothSides: React.FC = () => {
         
         <div className="flex items-center gap-4">
           <div className="text-center sm:text-right">
-            <p className="text-xs text-slate-400 uppercase tracking-widest font-bold">YEAR 9 INTERACTIVE</p>
-            <h1 className="text-lg font-black text-slate-800 dark:text-slate-100">Pronumerals on both sides</h1>
+            <p className="hidden sm:block text-xs text-slate-400 uppercase tracking-widest font-bold">YEAR 9 INTERACTIVE</p>
+            <h1 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">Pronumerals on both sides</h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Streak Indicator */}
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-500/10 text-amber-600 rounded-full font-black text-sm border border-amber-500/20">
-            <span>🔥</span>
-            <span>{streak}</span>
-          </div>
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-center sm:justify-end">
+          <RoundStatus round={round} />
         </div>
       </header>
 
@@ -793,32 +782,19 @@ const PronumeralsBothSides: React.FC = () => {
         <div className="flex flex-col sm:flex-row justify-between items-center bg-white dark:bg-slate-800 p-4 rounded-3xl gap-4 border border-slate-100 dark:border-slate-800 shadow-sm">
           <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-2xl">
             <button
-              onClick={() => { setLevel(1); setProblemIndex(1); setScore(0); }}
+              onClick={() => { if (level !== 1) setLevel(1); }}
               className={`px-4 py-1.5 rounded-xl text-xs font-black uppercase transition-all ${level === 1 ? 'bg-indigo-500 text-white shadow-md' : 'text-slate-500 hover:text-indigo-500'}`}
             >
               Level 1: Standard
             </button>
             <button
-              onClick={() => { setLevel(2); setProblemIndex(1); setScore(0); }}
+              onClick={() => { if (level !== 2) setLevel(2); }}
               className={`px-4 py-1.5 rounded-xl text-xs font-black uppercase transition-all ${level === 2 ? 'bg-indigo-500 text-white shadow-md' : 'text-slate-500 hover:text-indigo-500'}`}
             >
               Level 2: Brackets
             </button>
           </div>
 
-          <div className="flex items-center gap-6">
-            <div className="text-right">
-              <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Set Score</span>
-              <p className="text-xl font-black text-slate-800 dark:text-slate-200">{score} pts</p>
-            </div>
-            
-            <div className="h-10 w-px bg-slate-200 dark:bg-slate-700" />
-            
-            <div className="text-left">
-              <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Problem</span>
-              <p className="text-xl font-black text-indigo-600 dark:text-indigo-400">{problemIndex} of {totalProblems}</p>
-            </div>
-          </div>
         </div>
 
         {/* Core Gameboard */}
@@ -834,9 +810,6 @@ const PronumeralsBothSides: React.FC = () => {
                   {level === 1 ? "No Brackets" : "Multi-Step Brackets"}
                 </span>
                 
-                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">
-                  Best Streak: {bestStreak}
-                </span>
               </div>
 
               {/* Workbook content feed */}
@@ -936,8 +909,8 @@ const PronumeralsBothSides: React.FC = () => {
                       </h3>
                       <p className="text-slate-500 dark:text-slate-400 font-semibold text-sm mt-1">
                         {assistedThisProblem 
-                          ? <>Equation solved with hints (no points gained this round, but streak kept intact!). x = {renderKatex(formatValue(problem.trueX))}</>
-                          : <>Mathematical proof matches solution: x = {renderKatex(formatValue(problem.trueX))} (+10 pts gained!)</>
+                          ? <>Solved with hints, so this one does not count as right. x = {renderKatex(formatValue(problem.trueX))}</>
+                          : <>x = {renderKatex(formatValue(problem.trueX))}</>
                         }
                       </p>
                     </div>
@@ -949,7 +922,7 @@ const PronumeralsBothSides: React.FC = () => {
                           assistedThisProblem ? "bg-amber-500 hover:bg-amber-600" : "bg-emerald-500 hover:bg-emerald-600"
                         }`}
                       >
-                        {problemIndex < totalProblems ? "Next Problem" : "Finish Set"}
+                        {lastInRound ? "Finish Round" : "Next Problem"}
                       </button>
                     </div>
                   </motion.div>
@@ -959,35 +932,6 @@ const PronumeralsBothSides: React.FC = () => {
 
             </div>
 
-          </div>
-        )}
-
-        {/* Completed Game set Screen (Result page) */}
-        {!problem && problemIndex > totalProblems && (
-          <div className="bg-white dark:bg-slate-800 p-12 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-xl text-center space-y-6">
-            <div className="w-24 h-24 bg-indigo-500 text-white text-5xl flex items-center justify-center rounded-full mx-auto shadow-lg shadow-indigo-500/20">
-              🏆
-            </div>
-            <h2 className="text-4xl font-black tracking-tight text-slate-800 dark:text-slate-100 uppercase italic">
-              Set Completed!
-            </h2>
-            <p className="text-slate-500 dark:text-slate-400 max-w-sm mx-auto font-medium">
-              You successfully solved all the equations with pronumerals on both sides in this round! Excellent algebra progress.
-            </p>
-            <div className="flex justify-center gap-4">
-              <button
-                onClick={restartGameSet}
-                className="px-6 py-3 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl font-black transition active:scale-95 uppercase tracking-wider"
-              >
-                Play Again
-              </button>
-              <button
-                onClick={() => navigate('/9mainstream')}
-                className="px-6 py-3 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200 rounded-xl font-black transition active:scale-95 uppercase tracking-wider"
-              >
-                Back to Year 9
-              </button>
-            </div>
           </div>
         )}
 

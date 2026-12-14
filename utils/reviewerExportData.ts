@@ -217,8 +217,8 @@ export const IMPROVEMENT_AUDIT: ImprovementItem[] = [
     id: 'imp-1',
     priority: 'High',
     category: 'Bug / Broken Flow',
-    title: 'Standalone pages send no results to the class sheet',
-    impact: 'Alt5Practice, PartialFractionsGame, QuadraticFormula, PronumeralsBothSides and the 3 Algebraic Fraction games have no Fixed/Time rounds, no summary card and no class report, so a class code set to one of them records nothing. They also lack the phone keypad, and several need clicking into boxes.',
+    title: 'Four standalone pages send no results to the class sheet',
+    impact: 'QuadraticFormula and the 3 Algebraic Fraction games have no Fixed/Time rounds, no summary card and no class report. Alt5Practice, PronumeralsBothSides and PartialFractionsGame now report, but these 7 pages still lack the phone keypad, and several need clicking into boxes.',
     recommendation: 'Move each page onto the shared round frame (Fixed/Time, QPM, streak, summary card with ClassReport), typing-only input and an on-screen keypad.',
   },
   {

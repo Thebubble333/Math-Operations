@@ -8,14 +8,21 @@ import {
 } from '../utils/alt5Generators';
 import { Alt5Graph } from './Alt5Graph';
 import { Alt5GraphCard } from './Alt5GraphCard';
+import { GameType } from '../types';
+import { useRound, RoundStatus, RoundSummary } from './RoundFrame';
 
 interface CategoryMastery {
   total: number;
   correct: number;
 }
 
-export const Alt5Practice: React.FC = () => {
+const ROUND_SIZE = 15;
+
+export const Alt5Practice: React.FC<{ gameType?: GameType; timeLimit?: number }> = ({ gameType = 'FIXED_PROBLEMS' as GameType, timeLimit = 180 }) => {
   const navigate = useNavigate();
+  const round = useRound({ gameType, timeLimit, target: ROUND_SIZE });
+  // self-marked (Paper) answers are not sent to the teacher
+  const [selfMarked, setSelfMarked] = useState(false);
 
   // Settings
   const [difficultyMode, setDifficultyMode] = useState<'standard' | 'challenging' | 'mixed'>('standard');
@@ -24,7 +31,6 @@ export const Alt5Practice: React.FC = () => {
   // Quiz round state - initialized synchronously so first render is immediate
   const [questions, setQuestions] = useState<Alt5Question[]>(() => generateAlt5Round('standard'));
   const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [roundNumber, setRoundNumber] = useState<number>(1);
 
   // Per-question interactive state
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
@@ -32,10 +38,6 @@ export const Alt5Practice: React.FC = () => {
   const [isSelfCheckAnswered, setIsSelfCheckAnswered] = useState<boolean>(false);
 
   // Scores
-  const [currentRoundAnswers, setCurrentRoundAnswers] = useState<boolean[]>([]);
-  const [totalQuestionsAnswered, setTotalQuestionsAnswered] = useState<number>(0);
-  const [totalQuestionsCorrect, setTotalQuestionsCorrect] = useState<number>(0);
-  const [isRoundFinished, setIsRoundFinished] = useState<boolean>(false);
 
   // Topic mastery tracking
   const [topicMastery, setTopicMastery] = useState<Record<number, CategoryMastery>>({});
@@ -50,8 +52,8 @@ export const Alt5Practice: React.FC = () => {
     setSelectedOption(null);
     setIsAnswerRevealed(false);
     setIsSelfCheckAnswered(false);
-    setCurrentRoundAnswers([]);
-    setIsRoundFinished(false);
+    setSelfMarked(false);
+    round.restart();
     cardTopRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -166,6 +168,7 @@ export const Alt5Practice: React.FC = () => {
 
     const isCorrect = idx === currentQ.correctOptionIndex;
     recordAnswer(isCorrect);
+    round.record(isCorrect);
   };
 
   // Self Check Handler
@@ -173,15 +176,11 @@ export const Alt5Practice: React.FC = () => {
     if (isSelfCheckAnswered) return;
     setIsSelfCheckAnswered(true);
     recordAnswer(gotIt);
+    setSelfMarked(true);
+    round.record(gotIt);
   };
 
   const recordAnswer = (isCorrect: boolean) => {
-    setCurrentRoundAnswers(prev => [...prev, isCorrect]);
-    setTotalQuestionsAnswered(prev => prev + 1);
-    if (isCorrect) {
-      setTotalQuestionsCorrect(prev => prev + 1);
-    }
-
     // Update topic mastery
     setTopicMastery(prev => {
       const catId = currentQ.categoryId;
@@ -197,21 +196,28 @@ export const Alt5Practice: React.FC = () => {
   };
 
   const handleNext = () => {
-    if (currentIndex + 1 < questions.length) {
+    if (gameType === 'FIXED_PROBLEMS' && round.session.done >= ROUND_SIZE) {
+      round.finish();
+      return;
+    }
+    if (currentIndex + 1 >= questions.length) {
+      // Time rounds keep going: add a fresh set of questions
+      setQuestions(prev => [...prev, ...generateAlt5Round(difficultyMode)]);
+    }
+    {
       setCurrentIndex(prev => prev + 1);
       setSelectedOption(null);
       setIsAnswerRevealed(false);
       setIsSelfCheckAnswered(false);
       cardTopRef.current?.scrollIntoView({ behavior: 'smooth' });
-    } else {
-      setIsRoundFinished(true);
     }
   };
+  const lastInRound = gameType === 'FIXED_PROBLEMS' && round.session.done >= ROUND_SIZE;
 
   // Keyboard shortcut: Space / Enter advances when answer revealed
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((isAnswerRevealed || isSelfCheckAnswered) && !isRoundFinished) {
+      if ((isAnswerRevealed || isSelfCheckAnswered) && !round.ended) {
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
           // If not typing in an input
           const target = e.target as HTMLElement;
@@ -224,13 +230,7 @@ export const Alt5Practice: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isAnswerRevealed, isSelfCheckAnswered, isRoundFinished, currentIndex, questions.length]);
-
-  // Section Score
-  const currentRoundScore = currentRoundAnswers.filter(Boolean).length;
-  const runningAccuracy = totalQuestionsAnswered > 0
-    ? Math.round((totalQuestionsCorrect / totalQuestionsAnswered) * 100)
-    : 0;
+  }, [isAnswerRevealed, isSelfCheckAnswered, round.ended, round.session.done, currentIndex, questions.length]);
 
   // Standalone HTML Download Trigger
   const handleDownloadStandalone = () => {
@@ -241,6 +241,39 @@ export const Alt5Practice: React.FC = () => {
     a.click();
     document.body.removeChild(a);
   };
+
+  if (round.ended) {
+    const seen = ALT5_CATEGORIES.filter(cat => topicMastery[cat.id]?.total);
+    return (
+      <RoundSummary
+        round={round}
+        page="8seal/alt5-practice"
+        title="ALT 5 Practice"
+        subtitle={difficultyMode === 'standard' ? 'Standard' : difficultyMode === 'challenging' ? 'Challenging' : 'Mixed'}
+        report={!selfMarked}
+        onPlayAgain={() => startNewRound(difficultyMode)}
+        onBack={() => navigate('/8seal')}
+      >
+        {seen.length > 0 && (
+          <div className="text-left bg-slate-50 dark:bg-slate-900/50 rounded-3xl p-5 mb-6">
+            <div className="text-[10px] uppercase font-black tracking-wider text-slate-400 mb-2">By question type (this visit)</div>
+            <ul className="space-y-1 text-xs">
+              {seen.map(cat => {
+                const d = topicMastery[cat.id];
+                const pct = Math.round((d.correct / d.total) * 100);
+                return (
+                  <li key={cat.id} className="flex justify-between gap-2">
+                    <span className="font-bold text-slate-600 dark:text-slate-300 truncate">{cat.id}. {cat.title}</span>
+                    <span className={`font-black shrink-0 ${pct >= 75 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-500'}`}>{d.correct}/{d.total}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </RoundSummary>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-3 sm:p-6 transition-colors">
@@ -313,13 +346,7 @@ export const Alt5Practice: React.FC = () => {
               </button>
             </div>
 
-            {/* Live Stats Pill */}
-            <div className="hidden sm:flex items-center gap-2 bg-slate-50 dark:bg-slate-800/60 px-3 py-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
-              <span className="text-slate-400">Score:</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-extrabold">{currentRoundScore}/{currentRoundAnswers.length}</span>
-              <span className="text-slate-300 dark:text-slate-600">|</span>
-              <span className="text-indigo-600 dark:text-indigo-400 font-extrabold">{runningAccuracy}%</span>
-            </div>
+            <RoundStatus round={round} />
 
             {/* Export Standalone */}
             <button
@@ -332,16 +359,8 @@ export const Alt5Practice: React.FC = () => {
           </div>
         </div>
 
-        {/* Slim Progress Bar */}
-        <div className="w-full bg-slate-200 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
-          <div
-            className="bg-indigo-600 h-full transition-all duration-300"
-            style={{ width: `${((currentIndex + (isAnswerRevealed || isSelfCheckAnswered ? 1 : 0)) / (questions.length || 15)) * 100}%` }}
-          />
-        </div>
-
         {/* Main Quiz Card or Finished Scorecard */}
-        {!isRoundFinished && currentQ ? (
+        {!round.ended && currentQ ? (
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200 dark:border-slate-800 shadow-md space-y-5">
             {/* Category Badge & Top Next Question Button */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 gap-2">
@@ -367,7 +386,7 @@ export const Alt5Practice: React.FC = () => {
                   onClick={handleNext}
                   className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md transition flex items-center gap-1.5 animate-pulse shrink-0"
                 >
-                  <span>{currentIndex + 1 < questions.length ? 'Next Question →' : 'View Scorecard 🏆'}</span>
+                  <span>{lastInRound ? 'View Scorecard 🏆' : 'Next Question →'}</span>
                 </button>
               ) : (
                 <div className="text-xs font-bold text-slate-400 shrink-0">
@@ -554,99 +573,13 @@ export const Alt5Practice: React.FC = () => {
                     onClick={handleNext}
                     className="px-8 py-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center gap-2"
                   >
-                    <span>{currentIndex + 1 < questions.length ? 'Next Question →' : 'View Section Scorecard 🏆'}</span>
+                    <span>{lastInRound ? 'View Scorecard 🏆' : 'Next Question →'}</span>
                   </button>
                 </div>
               </div>
             )}
           </div>
-        ) : (
-          /* SECTION SCORECARD SCREEN */
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-10 border border-slate-200 dark:border-slate-800 shadow-xl space-y-8 text-center animate-in zoom-in-95 duration-200">
-            <div className="w-20 h-20 bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 text-4xl flex items-center justify-center rounded-3xl mx-auto shadow-inner">
-              🏆
-            </div>
-
-            <div className="space-y-2">
-              <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-slate-100 uppercase tracking-tight">
-                Section #{roundNumber} Completed!
-              </h2>
-              <p className="text-slate-500 dark:text-slate-400 text-sm max-w-md mx-auto">
-                Round Score: <strong className="text-indigo-600 dark:text-indigo-400 font-black text-lg">{currentRoundScore} / 15</strong> ({Math.round((currentRoundScore / 15) * 100)}%)
-              </p>
-            </div>
-
-            {/* Running Lifetime Totals */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-lg mx-auto">
-              <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200 dark:border-slate-700">
-                <div className="text-xs font-bold text-slate-400 uppercase">Total Solved</div>
-                <div className="text-xl font-black text-slate-800 dark:text-slate-100">{totalQuestionsAnswered}</div>
-              </div>
-              <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200 dark:border-slate-700">
-                <div className="text-xs font-bold text-slate-400 uppercase">Total Correct</div>
-                <div className="text-xl font-black text-emerald-600 dark:text-emerald-400">{totalQuestionsCorrect}</div>
-              </div>
-              <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200 dark:border-slate-700 col-span-2 sm:col-span-1">
-                <div className="text-xs font-bold text-slate-400 uppercase">Overall Accuracy</div>
-                <div className="text-xl font-black text-indigo-600 dark:text-indigo-400">{runningAccuracy}%</div>
-              </div>
-            </div>
-
-            {/* Topic Breakdown of Strengths / Weaknesses across the 13 categories */}
-            <div className="text-left space-y-3 max-w-2xl mx-auto">
-              <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 px-1">
-                Category Mastery Breakdown:
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                {ALT5_CATEGORIES.map(cat => {
-                  const data = topicMastery[cat.id];
-                  const hasAttempted = data && data.total > 0;
-                  const pct = hasAttempted ? Math.round((data.correct / data.total) * 100) : 0;
-                  const isMastered = hasAttempted && pct >= 75;
-
-                  return (
-                    <div
-                      key={cat.id}
-                      className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between"
-                    >
-                      <div className="font-bold text-slate-700 dark:text-slate-300 truncate pr-2">
-                        {cat.id}. {cat.title}
-                      </div>
-                      <div className="shrink-0 font-black">
-                        {hasAttempted ? (
-                          <span className={isMastered ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-500'}>
-                            {data.correct}/{data.total} ({pct}%)
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 font-medium">Unseen</span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex flex-wrap justify-center gap-4 pt-4">
-              <button
-                onClick={() => {
-                  setRoundNumber(prev => prev + 1);
-                  startNewRound(difficultyMode);
-                }}
-                className="px-8 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-lg transition active:scale-95"
-              >
-                Start Next Section (15 New Questions) 🔄
-              </button>
-              <button
-                onClick={() => navigate('/8seal')}
-                className="px-6 py-3.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-sm uppercase tracking-wider rounded-2xl transition"
-              >
-                Back to 8 SEAL Menu
-              </button>
-            </div>
-          </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

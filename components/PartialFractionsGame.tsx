@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import katex from 'katex';
+import { GameType } from '../types';
+import { useRound, RoundStatus, RoundSummary } from './RoundFrame';
 import {
   PARTIAL_FRACTIONS_PROBLEMS,
   PartialFractionProblem,
@@ -21,8 +23,20 @@ function renderLatex(tex: string, displayMode = false): string {
   }
 }
 
-const PartialFractionsGame: React.FC = () => {
+const ROUND_SIZE = 5;
+const shuffledOrder = () => {
+  const a = PARTIAL_FRACTIONS_PROBLEMS.map((_, i) => i);
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+
+const PartialFractionsGame: React.FC<{ gameType?: GameType; timeLimit?: number }> = ({ gameType = 'FIXED_PROBLEMS' as GameType, timeLimit = 180 }) => {
   const navigate = useNavigate();
+  const round = useRound({ gameType, timeLimit, target: ROUND_SIZE });
+  // the problems are taken in a shuffled order, a fresh one each round
+  const order = useRef<number[]>(shuffledOrder());
+  const step = useRef(0);
+  const scored = useRef(false);
 
   // Problem management: All partial fractions problems combined on one page
   const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -62,26 +76,34 @@ const PartialFractionsGame: React.FC = () => {
     }));
     setFractions(initialFractions);
     setStep2Completed(false);
+    scored.current = false;
   };
 
   // Initial load
   useEffect(() => {
-    loadProblem(0);
+    loadProblem(order.current[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // a problem counts once, when every denominator is right
+  useEffect(() => {
+    if (step2Completed && !scored.current) { scored.current = true; round.record(true); }
+  }, [step2Completed, round]);
+
+  // A Fixed round ends after ROUND_SIZE problems; a Time round keeps going
+  const lastInRound = gameType === 'FIXED_PROBLEMS' && round.session.done >= ROUND_SIZE;
   const handleNextProblem = () => {
-    const nextIdx = (currentIndex + 1) % PARTIAL_FRACTIONS_PROBLEMS.length;
-    loadProblem(nextIdx);
+    if (lastInRound) { round.finish(); return; }
+    step.current += 1;
+    if (step.current >= order.current.length) { order.current = shuffledOrder(); step.current = 0; }
+    loadProblem(order.current[step.current]);
   };
 
-  const handlePrevProblem = () => {
-    const prevIdx =
-      (currentIndex - 1 + PARTIAL_FRACTIONS_PROBLEMS.length) % PARTIAL_FRACTIONS_PROBLEMS.length;
-    loadProblem(prevIdx);
-  };
-
-  const handleResetProblem = () => {
-    loadProblem(currentIndex);
+  const restartRound = () => {
+    order.current = shuffledOrder();
+    step.current = 0;
+    round.restart();
+    loadProblem(order.current[0]);
   };
 
   // Auto-focus management:
@@ -230,6 +252,7 @@ const PartialFractionsGame: React.FC = () => {
         setStep1Error(false);
       } else {
         setStep1Error(true);
+        round.miss();
         setTimeout(() => setStep1Error(false), 800);
       }
     }
@@ -412,6 +435,18 @@ const PartialFractionsGame: React.FC = () => {
     }
   };
 
+  if (round.ended) {
+    return (
+      <RoundSummary
+        round={round}
+        page="11spec/partial-fractions"
+        title="Partial Fractions"
+        onPlayAgain={restartRound}
+        onBack={() => navigate('/11spec')}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col p-6 sm:p-8 items-center font-sans text-slate-800 dark:text-slate-100 transition-colors duration-200">
       {/* Top Header: Back button, Title, Navigation */}
@@ -428,50 +463,7 @@ const PartialFractionsGame: React.FC = () => {
           </h1>
         </div>
 
-        {/* Minimal Problem Navigation */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <select
-            value={currentIndex}
-            onChange={e => loadProblem(Number(e.target.value))}
-            className="px-3 py-1.5 text-xs sm:text-sm font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
-          >
-            {PARTIAL_FRACTIONS_PROBLEMS.map((prob, idx) => (
-              <option key={prob.id} value={idx}>
-                Problem {idx + 1}: {prob.denominatorUnfactoredText}
-              </option>
-            ))}
-          </select>
-
-          <div className="flex items-center bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden text-xs sm:text-sm font-bold">
-            <button
-              onClick={handlePrevProblem}
-              disabled={currentIndex === 0}
-              className="px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              title="Previous Problem"
-            >
-              ←
-            </button>
-            <span className="px-2 text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              {currentIndex + 1} / {PARTIAL_FRACTIONS_PROBLEMS.length}
-            </span>
-            <button
-              onClick={handleNextProblem}
-              disabled={currentIndex === PARTIAL_FRACTIONS_PROBLEMS.length - 1}
-              className="px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              title="Next Problem"
-            >
-              →
-            </button>
-          </div>
-
-          <button
-            onClick={handleResetProblem}
-            className="px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm transition-colors"
-            title="Reset current problem"
-          >
-            Reset
-          </button>
-        </div>
+        <RoundStatus round={round} />
       </div>
 
       {/* Main Workspace Card: Minimal, centered, distraction-free */}
@@ -688,7 +680,7 @@ const PartialFractionsGame: React.FC = () => {
                   onClick={handleNextProblem}
                   className="px-6 py-2.5 bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold rounded-xl shadow-md transition-all active:scale-95 text-sm"
                 >
-                  Next Problem →
+                  {lastInRound ? 'Finish Round →' : 'Next Problem →'}
                 </button>
               </div>
             )}

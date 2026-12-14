@@ -40,9 +40,12 @@ export const CLASS_ACTIVITIES: ClassActivity[] = [
     GameMode.INDEX_LAWS, GameMode.SIMPLIFY_SURDS, GameMode.SEAL8_FACTORISE_DOTS, GameMode.SEAL8_FACTORISE_MONIC,
     GameMode.SEAL8_COMPLETING_SQUARE, GameMode.EXPANDING_NEGATIVES, GameMode.TWO_STEP_EQUATIONS, GameMode.SIG_FIGS_SCI_NOTATION,
   ]),
+  { id: '8seal/alt5-practice', title: 'ALT 5 Practice', group: '8 SEAL', levels: 0 },
+  { id: 'pronumerals-both-sides', title: 'Pronumerals on Both Sides', group: 'Year 9', levels: 0 },
   ...Object.entries(SEAL9_TOPICS).map(([k, t]) => ({ id: `9seal/skill/${k}`, title: t.title, group: '9 SEAL', levels: 3 })),
   ...Object.entries(CONGRUENCE_MODES).map(([k, m]) => ({ id: `9seal/congruence/${k}`, title: m.title, group: '9 SEAL', levels: 3 })),
   ...drills('11 Specialist', [GameMode.INVERSE_TRIG_EXACT_VALUES]),
+  { id: '11spec/partial-fractions', title: 'Partial Fractions', group: '11 Specialist', levels: 0 },
   ...drills('12 Methods', [
     GameMode.METHODS_GRAPHS, GameMode.TRIG_EXACT_VALUES, GameMode.METHODS_TRIG_EQUATIONS, GameMode.YEAR12_MAXIMAL_DOMAIN,
     GameMode.YEAR12_RANGE, GameMode.METHODS_DERIVATIVES, GameMode.METHODS_ANTIDERIVATIVES, GameMode.METHODS_MIXED_CALCULUS,
