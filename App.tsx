@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import 'katex/dist/katex.min.css';
 import { GameMode, GameStats, CurrentStats, MathProblem, GraphConfig, GameType, FeedbackToken } from './types';
-import { generateProblem } from './utils/gameLogic';
+import { generateProblem, completingSquareAnswer } from './utils/gameLogic';
 import MainMenu from './components/MainMenu';
 import Seal8Menu from './components/Seal8Menu';
 import Year8Menu from './components/Year8Menu';
@@ -1056,17 +1056,7 @@ const App: React.FC = () => {
            variants.push(`(${ans.letter}${pStr1})^2`);
          }
       } else if (ans.type === 'completing_square') {
-         if (ans.b % 2 === 0) {
-           const halfB = ans.b / 2;
-           const sq = halfB * halfB;
-           const sign = halfB > 0 ? '+' : ''; 
-           variants.push(`(${ans.letter}${sign}${halfB})^2-${sq}`);
-         } else {
-           const sqTop = ans.b * ans.b;
-           const bAbs = Math.abs(ans.b);
-           const sign = ans.b > 0 ? '+' : '-';
-           variants.push(`(${ans.letter}${sign}${bAbs}/2)^2-${sqTop}/4`);
-         }
+         variants.push(completingSquareAnswer(ans));
       }
 
       for (const v of variants) {

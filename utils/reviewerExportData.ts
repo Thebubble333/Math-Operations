@@ -1,5 +1,5 @@
 import { GameMode, MathProblem } from '../types';
-import { generateProblem } from './gameLogic';
+import { generateProblem, completingSquareAnswer } from './gameLogic';
 import {
   ALT5_CATEGORIES,
   Alt5Question,
@@ -222,20 +222,12 @@ export const IMPROVEMENT_AUDIT: ImprovementItem[] = [
     recommendation: 'Move each page onto the shared round frame (Fixed/Time, QPM, streak, summary card with ClassReport), typing-only input and an on-screen keypad.',
   },
   {
-    id: 'imp-2',
-    priority: 'High',
-    category: 'Architecture & UX',
-    title: 'Algebraic Fraction games ignore dark mode',
-    impact: 'The 3 TexEngine games have no dark: styles and draw with hard-coded ink (#1e293b), so they stay white inside a dark site.',
-    recommendation: 'Add dark: variants and draw the SVG with currentColor.',
-  },
-  {
     id: 'imp-3',
     priority: 'Medium',
     category: 'Curriculum & Content',
-    title: 'Small question banks repeat quickly',
-    impact: 'Distinct questions in 500 draws: Simplify Surds 18, Simplify Margin 23, Trig Equations 24, Completing the Square 52, Binomial 71. Also: Trig Equations (24 fixed items), Partial Fractions (11 fixed items), Normal Symmetry (small template sets), Binomial parameter problems (6 items), and Sample Proportions word problems repeat noticeably over extended practice.',
-    recommendation: 'Convert static item arrays into parameterized procedural generators (similar to alt5Generators.ts and calculusGame.ts) while retaining distractor quality.',
+    title: 'Two question banks still repeat',
+    impact: 'Surds, Simplify Margin, Trig Equations, Completing the Square, Binomial and Sample Proportions are now generated (distinct questions in 500 draws: 46 at the first Surds level, 209, 296, 312, 288, 375). Partial Fractions (11 fixed items) and Normal Symmetry (small template sets) still repeat over long practice.',
+    recommendation: 'Generate Partial Fractions and Normal Symmetry questions too, keeping the named-slip distractors and the npm run test:methods checks.',
   },
   {
     id: 'imp-4',
@@ -561,11 +553,11 @@ export const CORE_MODE_SPECS: ModeExportSpec[] = [
     title: 'Trigonometric Equations & General Solutions',
     menuLabel: 'Trig Equations',
     route: '/12methods',
-    questionFormat: 'KaTeX text + equation prompt (13 general solution items + 11 restricted-domain / sum / solution-count items)',
+    questionFormat: 'KaTeX text + equation prompt: general solutions, solutions over a domain (some with a shift), sum of solutions, number of solutions',
     inputMechanic: '4-option KaTeX Multiple Choice (click or keys 1–4)',
-    validationNotes: 'Curated bank of 24 VCE Methods-style trig equation problems with shuffled distractors.',
+    validationNotes: 'Generated from sin/cos/tan, an exact value and k = 1-4; solutions worked out exactly. Wrong options are named slips (sign, reference angle, quadrants, period, not dividing by k) and never mean the same as the answer. Checked numerically by npm run test:methods.',
     visualAid: 'None',
-    difficultyProgression: 'Random draw from 24 curated items',
+    difficultyProgression: 'Random mix of the four question types',
     generatorSource: 'utils/trigEquationsGame.ts',
   },
   {
@@ -849,18 +841,9 @@ export function formatProblemAnswer(
       }
 
       if (obj.type === 'completing_square') {
-        const b = obj.b as number;
-        const l = obj.letter as string;
-        const sign = b < 0 ? '-' : '+';
-        const absB = Math.abs(b);
-        if (absB % 2 === 0) {
-          const half = absB / 2;
-          const expr = `(${l} ${sign} ${half})^2 - ${half * half}`;
-          return { latex: expr, plain: expr };
-        } else {
-          const expr = `\\left(${l} ${sign} \\frac{${absB}}{2}\\right)^2 - \\frac{${absB * absB}}{4}`;
-          return { latex: expr, plain: `(${l} ${sign} ${absB}/2)^2 - ${absB * absB}/4` };
-        }
+        const plain = completingSquareAnswer(obj);
+        const latex = plain.replace(/(\d+)\/(\d+)/g, '\\frac{$1}{$2}').replace(/^\((.*)\)\^2/, '\\left($1\\right)^2');
+        return { latex, plain };
       }
     } catch {
       // fall through
