@@ -24,7 +24,6 @@ const Year9Menu: React.FC<Year9MenuProps> = ({ startNewGame }) => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
               { 
-                id: GameMode.YEAR9_BOTH_SIDES, 
                 label: 'Pronumerals on Both Sides', 
                 icon: 'ax+b = cx+d', 
                 desc: 'Solve equations step-by-step or jump straight to the correct x values',
