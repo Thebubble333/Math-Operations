@@ -146,9 +146,11 @@ Nothing is lost: it picks up from the same place next time.
   online." The round is sent on the next round or the next visit.
 
 Rounds are sent from the summary screens of the main drills, every 9 SEAL
-skill page and the congruence pages. These are also the activities a class
-code can be locked to. Pages without a round summary (the
-algebraic-fractions drafts, Alt 5 practice and similar) send nothing.
+skill page, the congruence pages, ALT 5 Practice, Pronumerals on Both Sides
+and Partial Fractions. These are also the activities a class code can be
+locked to. ALT 5 rounds marked by the student (Paper mode) are not sent.
+Pages without a round summary (the algebraic-fractions drafts and the
+quadratic formula draft) send nothing.
 
 ## Security notes
 
